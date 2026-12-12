@@ -13,7 +13,7 @@ if [ "${1:-}" = "test" ]; then
     # Everything compiles against android.jar, the tests run without it: only plain-Java classes can be tested.
     rm -rf build/test && mkdir -p build/test/gen
     "$BT/aapt2" compile --dir res -o build/test/res.zip
-    "$BT/aapt2" link -o build/test/r.apk -I "$PLATFORM" --manifest AndroidManifest.xml --java build/test/gen build/test/res.zip
+    "$BT/aapt2" link -o build/test/r.apk -I "$PLATFORM" --min-sdk-version 34 --manifest AndroidManifest.xml --java build/test/gen build/test/res.zip
     javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/test $(find src test build/test/gen -name '*.java')
     for t in $(cd test && find . -name '*Test.java' | sort); do
         t="${t#./}"; t="${t%.java}"
@@ -31,7 +31,7 @@ if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ ../tools/bui
 fi
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets \
-    --min-sdk-version 34 --target-sdk-version 35 --version-code 5 --version-name 0.5 build/res.zip
+    --min-sdk-version 34 --target-sdk-version 35 --version-code 6 --version-name 0.6 build/res.zip
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \
     $(find src build/gen -name '*.java')
 "$BT/d8" --debug --min-api 34 --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')

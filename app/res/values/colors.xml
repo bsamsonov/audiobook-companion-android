@@ -10,4 +10,6 @@
     <color name="accent">#85500A</color>
     <color name="on_accent">#FFFFFF</color>
     <color name="selected">#F3DDB5</color>
+    <!-- The same day and night -->
+    <color name="icon_background">#85500A</color>
 </resources>

@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" align="right" alt="The app icon: an open book in headphones">
+
 # Audiobook Companion
 
 An Android app for listening to English audiobooks when some of the words are new to you. It shows the text of what any
@@ -65,7 +67,7 @@ Mistakes fall mostly on names and rare words, and those are often the ones you w
 
 ## Status and limits
 
-Version 0.5, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
+Version 0.6, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
 
 - Not confirmed yet: that capture goes on with the **screen locked** while a book is playing. Battery use is not measured.
 - Needs Android 14+ and an on-device recognition model for English (US). Other phones are not tested.

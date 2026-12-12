@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same for themed icons: the system takes only the opacity -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="53" android:scaleX="0.92" android:scaleY="0.92" android:translateY="1">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M28.5 60V52A25.5 25.5 0 0 1 79.5 52V60" />
+        <path android:fillColor="#FFFFFF" android:fillAlpha="0.5" android:pathData="M53 53.5C48 49.5 41 48.5 34 49.5V75C41 74 48 75 53 79ZM55 53.5C60 49.5 67 48.5 74 49.5V75C67 74 60 75 55 79Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M60 64.2C63 62.8 66 62.3 69 62.4" />
+        <path android:fillColor="#FFFFFF" android:pathData="M27 56H31A2.5 2.5 0 0 1 33.5 58.5V73.5A2.5 2.5 0 0 1 31 76H29A6 6 0 0 1 23 70V60A4 4 0 0 1 27 56ZM81 56H77A2.5 2.5 0 0 0 74.5 58.5V73.5A2.5 2.5 0 0 0 77 76H79A6 6 0 0 0 85 70V60A4 4 0 0 0 81 56Z" />
+    </group>
+</vector>
