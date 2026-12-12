@@ -48,7 +48,8 @@ def build(source, output):
 
     # Rows arrive in rank order, so each group is placed by its highest-ranked member.
     count = 0
-    with output.open("w", encoding="utf-8", newline="\n") as file:
+    part = output.with_name(output.name + ".part")   # an interrupted run must not leave half a dictionary
+    with part.open("w", encoding="utf-8", newline="\n") as file:
         for headword in sorted(entries, key=key):
             normalized = key(headword).decode("utf-8")
             for pos, senses in entries[headword].items():
@@ -56,6 +57,7 @@ def build(source, output):
                     if translations:
                         file.write("\t".join((normalized, headword, pos, gloss, ", ".join(translations))) + "\n")
                         count += 1
+    part.replace(output)
     print(f"{count} lines, {output.stat().st_size} bytes")
 
 

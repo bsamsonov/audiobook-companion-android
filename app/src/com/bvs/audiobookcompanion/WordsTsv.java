@@ -11,7 +11,7 @@ import java.time.LocalDate;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** Same columns as the vocabulary project's words.tsv. */
+/** Saved words, one line per word: a word that is already there is not written again. */
 final class WordsTsv {
     private static final String HEADER = "word\tipa\ttranslation\texample\tsource\tadded\tstatus";
     private final File file;

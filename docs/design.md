@@ -31,9 +31,9 @@ made in advance remains the fallback if rare words are recognized too badly.
 Observed with the on-device recognizer of Android System Intelligence on a Galaxy S23:
 
 - One session lasted through 15 minutes of reading, and another through a 14-minute pause. Sessions did not end by themselves, but a
-  start sometimes fails, so `Engine` can always start a new one.
+  start sometimes fails, so `Engine` starts a new one after errors that can pass.
 - It works through repeated sound more than 10 times faster than it plays. After a restart the new session therefore gets the last
-  seconds again, so that no word is lost.
+  seconds again, so that words are not lost at the seam. Sound older than the buffer is lost.
 - A phrase is finished late: 7.6 s after the word in the median, 15.5 s at p90. Intermediate text comes at once, so the app shows
   it and lets you tap words in it.
 - A finished phrase comes as a partial result with two hypotheses, without a separate event. `PhraseTracker` handles this and is
@@ -53,16 +53,17 @@ and a table of irregular forms. On a 15-minute excerpt of a novel, 98.5 % of 860
 
 ## Measuring a run
 
-A run started with `--ez wav true` also saves the sound. The app can recognize a file instead of capturing a player (16 kHz mono WAV in
-the files directory of the app):
+A run started with `--ez wav true` also saves the sound. The app can recognize a file instead of capturing a player (16 kHz mono 16-bit WAV with a plain
+44-byte header in the files directory of the app):
 
 ```bash
 adb shell am start -n com.bvs.audiobookcompanion/.MainActivity --es file clip.wav --ez wav true
 ```
 
-Copy the run directory from the phone and compare it with Whisper (needs `faster-whisper`):
+Copy the run directory from the phone and compare it with Whisper (needs `faster-whisper` and its `large-v3-turbo` model already
+downloaded):
 
 ```bash
-python3 tools/compare.py runs/<run>       # writes report.md: WER, gaps, repeats, delays
-python3 tools/lock_check.py runs/<run>/events.jsonl
+python3 tools/compare.py runs/RUN       # writes report.md: WER, gaps, repeats, delays
+python3 tools/lock_check.py runs/RUN/events.jsonl
 ```

@@ -11,8 +11,8 @@ import java.util.List;
 
 /**
  * Plain-Java tests for PhraseTracker: run with ./build.sh test. The files in test/traces are engine
- * events recorded on a phone by the trace tool (./build.sh trace) from synthesized Russian speech
- * (debug/make-test-audio.sh); the Russian strings are test fixtures.
+ * events recorded on a phone from synthesized Russian speech in the Local Dictation project;
+ * the Russian strings are test fixtures.
  */
 public class PhraseTrackerTest {
     private static int fail;

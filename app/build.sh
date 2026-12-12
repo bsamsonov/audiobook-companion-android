@@ -25,13 +25,13 @@ fi
 rm -rf build && mkdir -p build/gen build/classes build/dex
 # WikDict en-ru, not in git
 DICT=../dict/en-ru.sqlite3
-[ -f "$DICT" ] || [ -f assets/dict.tsv ] || ../tools/get_dict.sh
 if [ ! -f assets/dict.tsv ] || [ "$DICT" -nt assets/dict.tsv ] || [ ../tools/build_dict.py -nt assets/dict.tsv ]; then
+    [ -f "$DICT" ] || ../tools/get_dict.sh
     mkdir -p assets && python3 ../tools/build_dict.py "$DICT" assets/dict.tsv
 fi
 "$BT/aapt2" compile --dir res -o build/res.zip
-"$BT/aapt2" link -o build/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets \
-    --min-sdk-version 34 --target-sdk-version 35 --version-code 6 --version-name 0.6 build/res.zip
+"$BT/aapt2" link -o build/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml --java build/gen -A assets -A notices \
+    --min-sdk-version 34 --target-sdk-version 35 --version-code 7 --version-name 0.7 build/res.zip
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d build/classes \
     $(find src build/gen -name '*.java')
 "$BT/d8" --debug --min-api 34 --lib "$PLATFORM" --output build/dex $(find build/classes -name '*.class')

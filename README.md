@@ -2,7 +2,7 @@
 
 # Audiobook Companion
 
-An Android app for listening to English audiobooks when some of the words are new to you. It shows the text of what any
+An Android app for listening to English audiobooks when some of the words are new to you. It shows the text of what your
 player is playing, and a tap on a word pauses the book, shows the Russian translation and lets you save the word to AnkiDroid.
 Speech recognition and the dictionary work on the phone, without the internet.
 
@@ -55,7 +55,8 @@ Why it is built this way, what was measured and what the recognizer turned out t
 ## Recognition quality
 
 Compared word by word with Whisper large-v3-turbo on the same sound (`tools/compare.py`). Whisper makes mistakes too, so this
-is the difference between two recognizers, not an exact error rate.
+is the difference between two recognizers, not an exact error rate. These are single runs of mine; the recordings are
+copyrighted books, so they are not in the repository. [How to measure your own](docs/design.md#measuring-a-run).
 
 | Source | Words | Difference (WER) | Gaps of 4+ words |
 |---|---|---|---|
@@ -67,18 +68,19 @@ Mistakes fall mostly on names and rare words, and those are often the ones you w
 
 ## Status and limits
 
-Version 0.6, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
+Version 0.7, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
 
 - Not confirmed yet: that capture goes on with the **screen locked** while a book is playing. Battery use is not measured.
 - Needs Android 14+ and an on-device recognition model for English (US). Other phones are not tested.
 - An app may forbid capturing its sound; then there is nothing to recognize.
+- Pause and play are sent as a media key, and Android decides which player gets it. With several players open it may be the wrong one.
 - Android asks for permission to capture on every start.
-- Translation is English → Russian only. Whole sentences open in Google Translate.
+- Translation is English → Russian only. Whole sentences open in Google Translate, if it is installed.
 
 ## Build
 
 No Gradle: `app/build.sh` calls the SDK tools directly. Needs JDK 17+, Python 3, `curl`, `zip` and the Android SDK with
-`platforms;android-35` and `build-tools;35.0.0` (in `ANDROID_HOME` or `~/Android/Sdk`).
+`platforms;android-35`, `build-tools;35.0.0` and, to install over adb, `platform-tools` (in `ANDROID_HOME` or `~/Android/Sdk`).
 
 ```bash
 app/build.sh test       # tests, no device needed
@@ -107,7 +109,7 @@ no `INTERNET` permission.
 The code is under the [MIT license](LICENSE).
 
 The dictionary is not in this repository. The build downloads it from [WikDict](https://www.wikdict.com/): data from Wiktionary
-via DBnary, under the Creative Commons Attribution-ShareAlike license. An APK you build contains that data, so keep the
-attribution and the license of the dictionary when you share it.
+via DBnary, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). An APK you build contains that data, converted to
+a text file, and the notice about it ([NOTICE.txt](app/notices/NOTICE.txt)). Keep the notice when you share the APK.
 
 Speech recognition code started in [Local Dictation](https://github.com/bsamsonov/mobile-local-dictation), my offline voice keyboard.

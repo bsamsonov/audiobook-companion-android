@@ -119,6 +119,9 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         restartEvery = intent.getIntExtra(EXTRA_RESTART, 0);
         progress = "";
         feed(this);
+        // Any app can name the file: only a file of our own folder, checked before a new run pushes out an old one.
+        File input = file == null ? null : new File(getExternalFilesDir(null), file);
+        if (input != null && !(input.getName().equals(file) && input.isFile())) throw new IOException("no such file: " + file);
         String id = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
         File dir = new File(getExternalFilesDir(null), id);
         if (!dir.mkdirs()) throw new IOException("can't create " + dir);
@@ -137,7 +140,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         if (file == null) {
             pump.start(captureRecord(intent), wav);
         } else {
-            InputStream in = new FileInputStream(new File(getExternalFilesDir(null), file));
+            InputStream in = new FileInputStream(input);
             in.skipNBytes(44);
             pump.start(in, wav);
         }

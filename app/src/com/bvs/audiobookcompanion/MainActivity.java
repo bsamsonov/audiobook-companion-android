@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
         clear.setText(R.string.clear);
         clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(R.string.clear_question)
                 .setPositiveButton(R.string.clear, (d, w) -> clear()).setNegativeButton(R.string.no, null).show());
-        // The phone's own "never turn off" may be limited by a device administrator (Outlook: 15 minutes).
+        // The phone's own "never turn off" may be limited by a device administrator.
         // Works only while this window is visible.
         keepScreenOn = new CheckBox(this);
         keepScreenOn.setText(R.string.keep_screen_on);
@@ -545,7 +545,7 @@ public class MainActivity extends Activity {
 
     /** Finished phrases; a run starts with its date and source. */
     private final class Feed extends BaseAdapter {
-        private final SimpleDateFormat date = new SimpleDateFormat("d MMMM, HH:mm", Locale.forLanguageTag("ru"));
+        private SimpleDateFormat date;   // made with the first head: there are no resources yet when the feed is created
         private List<FeedStore.Phrase> phrases = List.of();
         private int changes = -1;
 
@@ -579,6 +579,7 @@ public class MainActivity extends Activity {
             boolean first = i == 0 || !phrases.get(i - 1).run.equals(p.run);
             TextView head = (TextView) row.getChildAt(0);
             head.setVisibility(first ? View.VISIBLE : View.GONE);
+            if (first && date == null) date = new SimpleDateFormat("d MMMM, HH:mm", Locale.forLanguageTag(getString(R.string.language)));
             if (first) head.setText(date.format(new Date(p.wall)) + (p.source.isEmpty() ? "" : " · " + p.source));
             TextView text = (TextView) row.getChildAt(1);
             text.setText(withMark(p.text, i));

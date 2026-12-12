@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Language of the dates in the text: the same as the interface, not the phone. -->
+    <string name="language">en</string>
     <string name="app_name">Audiobook Companion</string>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
