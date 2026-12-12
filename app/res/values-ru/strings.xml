@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="start">Старт</string>
+    <string name="stop">Стоп</string>
+    <string name="pause">Пауза</string>
+    <string name="play">Слушать</string>
+    <string name="stop_question">Остановить? Текст останется, книга не прервётся. Для нового старта телефон снова спросит разрешение на захват звука.</string>
+    <string name="book_pause">Поставить книгу на паузу</string>
+    <string name="book_play">Продолжить книгу</string>
+    <string name="keep_screen_on">Не гасить</string>
+    <string name="clear">Очистить</string>
+    <string name="clear_question">Очистить ленту? Сохранённые слова останутся.</string>
+    <string name="hint">Включи книгу и нажми «Старт»: здесь появится её текст.\n\nНажми на слово — книга встанет на паузу, внизу откроется перевод. Текст остаётся на виду, можно нажимать слово за словом. Нажми мимо слов или «Дальше» — перевод закроется, книга пойдёт дальше.\n\nВ ленте остаются последние 2–3 экрана.</string>
+    <string name="not_allowed">Захват звука не разрешён</string>
+    <string name="feed_failed">Лента не читается: %s</string>
+    <string name="deck_question">Добавлять карточки в колоду «%s»?</string>
+    <string name="yes">Да</string>
+    <string name="no">Нет</string>
+    <string name="to_anki">В Anki</string>
+    <string name="to_file">В файл</string>
+    <string name="translator">Переводчик</string>
+    <string name="close">Дальше</string>
+    <string name="not_in_dict">Нет в словаре</string>
+    <string name="dict_loading">Словарь готовится…</string>
+    <string name="adding">Добавляю…</string>
+    <string name="added">Добавлено: %s</string>
+    <string name="duplicate">Уже есть в Anki</string>
+    <string name="only_file">Сохранено только в файл %1$s в «Загрузках»: %2$s</string>
+    <string name="only_file_inside">Сохранено только внутри приложения: %s</string>
+    <string name="no_ankidroid">AnkiDroid не найден</string>
+    <string name="no_permission">нет доступа к AnkiDroid</string>
+    <string name="anki_failed">ошибка AnkiDroid</string>
+    <string name="no_translation">нет перевода</string>
+    <string name="not_saved">Не сохранено: %s</string>
+    <string name="no_translator">Google Переводчик не установлен</string>
+    <string name="listening">Слушаю</string>
+    <string name="stopped">Остановлено: %s</string>
+    <string name="stopped_by_system">Остановлено системой</string>
+</resources>

@@ -1,0 +1,11 @@
+build/
+.idea/
+*.iml
+*.keystore
+__pycache__/
+# the dictionary is downloaded by tools/get_dict.sh
+/dict/
+/app/assets/
+# recordings and transcripts of books are private and copyrighted
+/runs/
+*.wav

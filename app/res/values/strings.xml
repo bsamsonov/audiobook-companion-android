@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Audiobook Companion</string>
+    <string name="start">Start</string>
+    <string name="stop">Stop</string>
+    <string name="pause">Pause</string>
+    <string name="play">Play</string>
+    <string name="stop_question">Stop listening? The text stays and the book goes on playing. The next start will ask for permission to capture the sound again.</string>
+    <string name="book_pause">Pause the book</string>
+    <string name="book_play">Resume the book</string>
+    <string name="keep_screen_on">Keep screen on</string>
+    <string name="clear">Clear</string>
+    <string name="clear_question">Clear the text? Saved words stay.</string>
+    <string name="hint">Play a book and tap Start: its text will appear here.\n\nTap a word: the book pauses and the translation opens below. The text stays in sight, so you can tap one word after another. Tap outside the words or Continue: the translation closes and the book goes on.\n\nThe last 2–3 screens of text are kept.</string>
+    <string name="not_allowed">Sound capture is not allowed</string>
+    <string name="feed_failed">Cannot read the saved text: %s</string>
+    <string name="deck_question">Add cards to the deck “%s”?</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="to_anki">To Anki</string>
+    <string name="to_file">To file</string>
+    <string name="translator">Translator</string>
+    <string name="close">Continue</string>
+    <string name="not_in_dict">Not in the dictionary</string>
+    <string name="dict_loading">Preparing the dictionary…</string>
+    <string name="adding">Adding…</string>
+    <string name="added">Added: %s</string>
+    <string name="duplicate">Already in Anki</string>
+    <string name="only_file">Saved only to the file %1$s in Downloads: %2$s</string>
+    <string name="only_file_inside">Saved only inside the app: %s</string>
+    <string name="no_ankidroid">AnkiDroid not found</string>
+    <string name="no_permission">no access to AnkiDroid</string>
+    <string name="anki_failed">AnkiDroid error</string>
+    <string name="no_translation">no translation</string>
+    <string name="not_saved">Not saved: %s</string>
+    <string name="no_translator">Google Translate is not installed</string>
+    <string name="listening">Listening</string>
+    <string name="stopped">Stopped: %s</string>
+    <string name="stopped_by_system">Stopped by the system</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reading colors: every text has a contrast of at least 5:1 with what is under it. -->
+<resources>
+    <color name="background">#FAF7F1</color>
+    <color name="surface">#EFE9DD</color>
+    <color name="text">#24272C</color>
+    <color name="muted">#5C6068</color>
+    <!-- The phrase still being recognized -->
+    <color name="live">#6B4A16</color>
+    <color name="accent">#85500A</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="selected">#F3DDB5</color>
+</resources>
