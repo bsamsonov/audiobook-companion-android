@@ -52,8 +52,7 @@ final class WordCard extends LinearLayout {
     static final int REQ_ANKI = 3;
     static final String PREFS = "settings";
     static final String PREF_DECK = "deck";
-    /** Until the owner allows writing to the real deck, English::Audiobooks. */
-    static final String DEFAULT_DECK = "Test::Audiobook Companion";
+    static final String DEFAULT_DECK = "English::Audiobooks";
     private static final String TAG = "AbCompanion";
     private static final String EXPORT_NAME = "audiobook_words.tsv";
     private static final String TRANSLATOR = "com.google.android.apps.translate";

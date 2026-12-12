@@ -68,7 +68,7 @@ Mistakes fall mostly on names and rare words, and those are often the ones you w
 
 ## Status and limits
 
-Version 0.7, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
+Version 0.8, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
 
 - Capture goes on with the **screen locked**: checked on this phone, over three minutes of reading with the screen off, no gaps in the text. Battery use is not measured.
 - After a pause the player rewinds a little. The repeated words are removed from the text, but now and then a sentence or two appears twice.
@@ -96,10 +96,10 @@ The APK is a debug build signed with a key generated on your machine.
 1. Start a book in your player, open Audiobook Companion and tap **Start**. Allow recording and sound capture.
 2. Tap a word. Tap meanings to choose what goes on the card, then **To Anki** or **Continue**.
 
-Cards go to the deck `Test::Audiobook Companion`. To choose another one (the app asks to confirm):
+Cards go to the deck `English::Audiobooks`. To choose another one (the app asks to confirm):
 
 ```bash
-adb shell am start -n com.bvs.audiobookcompanion/.MainActivity --es deck "English::Audiobooks"
+adb shell am start -n com.bvs.audiobookcompanion/.MainActivity --es deck "My::Deck"
 ```
 
 Every run writes a log with the recognized text to `Android/data/com.bvs.audiobookcompanion/files/` on the phone. The app has
