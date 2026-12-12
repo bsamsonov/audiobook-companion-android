@@ -70,7 +70,8 @@ Mistakes fall mostly on names and rare words, and those are often the ones you w
 
 Version 0.7, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
 
-- Not confirmed yet: that capture goes on with the **screen locked** while a book is playing. Battery use is not measured.
+- Capture goes on with the **screen locked**: checked on this phone, over three minutes of reading with the screen off, no gaps in the text. Battery use is not measured.
+- After a pause the player rewinds a little. The repeated words are removed from the text, but now and then a sentence or two appears twice.
 - Needs Android 14+ and an on-device recognition model for English (US). Other phones are not tested.
 - An app may forbid capturing its sound; then there is nothing to recognize.
 - Pause and play are sent as a media key, and Android decides which player gets it. With several players open it may be the wrong one.
