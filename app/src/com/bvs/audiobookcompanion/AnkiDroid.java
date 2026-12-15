@@ -62,20 +62,7 @@ final class AnkiDroid {
 
     /** Blocking. Reports provider failures without logging note fields. */
     Result add(Card card) {
-        for (int attempt = 0; attempt < 2; attempt++) {
-            try {
-                return addOnce(card);
-            } catch (RuntimeException e) {
-                if (attempt == 1) break;
-                try {
-                    Thread.sleep(1500);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-        }
-        return Result.FAILED;
+        return Retry.run(() -> addOnce(card), Result.FAILED, 2, 1500);
     }
 
     private Result addOnce(Card card) {
@@ -108,6 +95,7 @@ final class AnkiDroid {
                 return Result.ADDED;
             } catch (Failure e) {
                 Log.w(TAG, e.getMessage());
+                if (e.cold) throw e;   // a provider still starting up answers with nothing: once more, as for any exception
                 return Result.FAILED;
             } catch (RuntimeException e) {
                 Log.w(TAG, stage + ": " + e.getClass().getSimpleName());
@@ -138,7 +126,7 @@ final class AnkiDroid {
         ContentValues values = new ContentValues();
         values.put("deck_name", deckName);
         Uri deck = resolver.insert(DECKS, values);
-        if (deck == null) throw new Failure("Deck insertion failed");
+        if (deck == null) throw new Failure("Deck insertion failed", true);
         return ContentUris.parseId(deck);
     }
 
@@ -150,7 +138,7 @@ final class AnkiDroid {
         values.put("css", CSS);
         values.put("deck_id", deckId);
         Uri model = resolver.insert(MODELS, values);
-        if (model == null) throw new Failure("Note type insertion failed");
+        if (model == null) throw new Failure("Note type insertion failed", true);
 
         Uri templates = Uri.withAppendedPath(model, "templates");
         for (int i = 0; i < TEMPLATES.length; i++) {
@@ -183,7 +171,7 @@ final class AnkiDroid {
         // notes_v2 uses SQL, so the word never goes through Anki's browser search parser.
         try (Cursor notes = resolver.query(NOTES_V2, new String[]{"flds"}, "mid = ?",
                 new String[]{Long.toString(modelId)}, null)) {
-            if (notes == null) throw new Failure("Note query returned no cursor");
+            if (notes == null) throw new Failure("Note query returned no cursor", true);
             while (notes.moveToNext()) {
                 if (AnkiFormat.sameWord(notes.getString(0), word)) return true;
             }
@@ -198,16 +186,24 @@ final class AnkiDroid {
         values.put("tags", "english audiobooks");
         // Only the bulk insert takes a deck; a single one puts the cards into the deck of the note type.
         Uri uri = NOTES.buildUpon().appendQueryParameter("deckId", Long.toString(deckId)).build();
-        if (resolver.bulkInsert(uri, new ContentValues[]{values}) != 1) throw new Failure("Note insertion failed");
+        if (resolver.bulkInsert(uri, new ContentValues[]{values}) != 1) throw new Failure("Note insertion failed", true);
     }
 
     private static Cursor query(ContentResolver resolver, Uri uri, String... columns) {
         Cursor rows = resolver.query(uri, columns, null, null, null);
-        if (rows == null) throw new Failure("Provider returned no cursor for " + uri.getPath());
+        if (rows == null) throw new Failure("Provider returned no cursor for " + uri.getPath(), true);
         return rows;
     }
 
     private static final class Failure extends RuntimeException {
-        Failure(String message) { super(message); }
+        /** The provider gave nothing, which a cold AnkiDroid does: worth another try. The rest would fail again. */
+        final boolean cold;
+
+        Failure(String message) { this(message, false); }
+
+        Failure(String message, boolean cold) {
+            super(message);
+            this.cold = cold;
+        }
     }
 }
