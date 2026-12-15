@@ -90,6 +90,9 @@ final class Mp3IndexTest {
         byte[] bad = o.toByteArray();
         bad[0] ^= 1;
         eq(null, Mp3Index.read(new ByteArrayInputStream(bad)));
+        byte[] old = o.toByteArray();
+        old[7] = 1;   // the cache of the first version (before the CRC fix) is not trusted
+        eq(null, Mp3Index.read(new ByteArrayInputStream(old)));
 
         // Garbage between frames is skipped; without the Info frame and the tag the first frame is the first one
         ByteArrayOutputStream g = new ByteArrayOutputStream();

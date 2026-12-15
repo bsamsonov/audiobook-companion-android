@@ -87,6 +87,9 @@ final class ReadAlongPlayer {
     private long pendingMs;
     /** Set: the place is given relative to a file whose length is not known yet; the jumps made meanwhile add up in it. */
     private Relative pending;
+    /** Where the book stood when {@link #pending} was set: the place to go back to if the jump ends in a file that cannot be opened. */
+    private int settledFile;
+    private long settledMs;
     /** What the owner wants; the player may be unable to do it yet (preparing) or for a while (a call). */
     private boolean wantPlay;
     /** Paused by another app for a moment: goes on by itself when it ends. */
@@ -273,6 +276,10 @@ final class ReadAlongPlayer {
     /** Opens the file of {@code r} and goes to the place when its length is known (see {@link #onPrepared}). */
     private void seekRelative(Relative r) {
         ended = false;
+        if (pending == null) {
+            settledFile = file;
+            settledMs = ms();
+        }
         file = r.file;
         pendingMs = 0;
         pending = r;
@@ -303,9 +310,15 @@ final class ReadAlongPlayer {
         else seekBy(direction * JUMP_MS);
     }
 
+    /** Kept for the next time. */
     void setSpeed(float s) {
-        speed = s;
+        previewSpeed(s);
         prefs.edit().putFloat("speed", s).apply();
+    }
+
+    /** Heard now, but not kept: a speed that is only being tried must not survive the end of the process. */
+    void previewSpeed(float s) {
+        speed = s;
         applySpeed();
         changed();
     }
@@ -547,7 +560,11 @@ final class ReadAlongPlayer {
     /** The file cannot be played: stopped, with the jump that was waiting for it (it would never be settled). */
     private void fail(String message) {
         error = message;
-        pending = null;
+        if (pending != null) {   // the jump was never made: the place saved is still the one before it
+            file = settledFile;
+            pendingMs = settledMs;
+            pending = null;
+        }
         wantPlay = false;
         release();
         abandonFocus();

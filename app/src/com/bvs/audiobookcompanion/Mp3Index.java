@@ -19,7 +19,7 @@ import java.nio.channels.FileChannel;
  */
 final class Mp3Index {
     private static final int MAGIC = 0x4d703349;   // "Mp3I"
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;   // 2: the Info frame with a CRC is found
     /** Bytes looked through for the next frame after garbage before the rest of the file is given up. */
     private static final int RESYNC_LIMIT = 1 << 20;
 
@@ -171,7 +171,7 @@ final class Mp3Index {
         // Xing/Info sits after the side information (which depends on version and channel mode); VBRI at a fixed 32 bytes.
         int sideInfo = f.version == 3 ? (f.mono ? 17 : 32) : (f.mono ? 9 : 17);
         // LAME puts the tag right after the side information even when the header announces a CRC, others after the CRC: look at both
-        for (int base = 4; base <= 6; base += 2) {
+        for (int base = 4; base <= (f.crc ? 6 : 4); base += 2) {
             if (tag(src, at + base + sideInfo, "Xing") || tag(src, at + base + sideInfo, "Info") || tag(src, at + base + 32, "VBRI")) return true;
         }
         return false;

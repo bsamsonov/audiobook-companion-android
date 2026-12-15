@@ -346,6 +346,7 @@ public class ReadAlongActivity extends Activity {
 
     @Override protected void onDestroy() {
         destroyed = true;
+        if (speedDialog != null) speedDialog.dismiss();   // a speed being tried goes back, the window does not leak
         player.setSkipper(null);
         super.onDestroy();
     }
@@ -633,6 +634,8 @@ public class ReadAlongActivity extends Activity {
                 }).show();
     }
 
+    private AlertDialog speedDialog;
+
     /**
      * A slider with the speed in its label; the speed changes while the thumb moves, so it is heard at once. Cancel (and Back,
      * and a tap outside) puts the old one back, OK keeps the new one. A paused book stays paused: the player applies the speed
@@ -648,16 +651,15 @@ public class ReadAlongActivity extends Activity {
         SeekBar bar = new SeekBar(this);
         bar.setMax(SPEED_STEPS);
         bar.setProgress(speedStep(old));
-        bar.setMinimumHeight(dp(56));   // a thumb to hit while walking
         bar.setContentDescription(getString(R.string.speed));
         label.setText(getString(R.string.speed_value, speedText(speedOf(bar.getProgress()))));
         box.addView(label);
-        box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));   // the whole row takes the touch
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int step, boolean fromUser) {
                 float s = speedOf(step);
                 label.setText(getString(R.string.speed_value, speedText(s)));
-                if (fromUser) player.setSpeed(s);
+                if (fromUser) player.previewSpeed(s);
             }
 
             @Override public void onStartTrackingTouch(SeekBar b) {}
@@ -670,7 +672,7 @@ public class ReadAlongActivity extends Activity {
                     player.setSpeed(speedOf(bar.getProgress()));   // also snaps an old value that is not on the grid
                 })
                 .setNegativeButton(android.R.string.cancel, null)
-                .setOnDismissListener(d -> { if (!kept[0]) player.setSpeed(old); })
+                .setOnDismissListener(d -> { speedDialog = null; if (!kept[0]) player.previewSpeed(old); })
                 .create();
         dialog.setOnShowListener(d -> {
             for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
@@ -680,6 +682,7 @@ public class ReadAlongActivity extends Activity {
                 b.setMinWidth(dp(110));
             }
         });
+        speedDialog = dialog;
         dialog.show();
     }
 
