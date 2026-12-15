@@ -20,6 +20,10 @@ public final class WordsTest {
         check("gave", heard(s, 3));                      // the start of a word
         check("gave", heard(s, 5));                      // inside it: the whole word
         check("Mr", heard(s, s.indexOf("“") ));          // a quote before the word: the next word
+        check("well", heard(s, s.indexOf("well-fed")));  // the map splits at a hyphen
+        check("fed", heard(s, s.indexOf("fed")));
+        check("fed", heard(s, s.indexOf("-fed")));       // on the hyphen itself: the word after it
+        check("didn’t", heard(s, s.indexOf("didn") + 2));
         check("null", heard(s, s.length()));
         check("null", heard(s, -1));
         check("null", heard("...", 0));
