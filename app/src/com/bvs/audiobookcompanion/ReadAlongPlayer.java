@@ -57,6 +57,8 @@ final class ReadAlongPlayer {
     /** The file in the player (or being prepared) and the place in it that is yet to be reached. */
     private int file;
     private long pendingMs;
+    /** Set (not negative): the place to open is this far before the end of the file, known when it is prepared. */
+    private long fromEnd = -1;
     /** What the owner wants; the player may be unable to do it yet (preparing) or for a while (a call). */
     private boolean wantPlay;
     /** Paused by another app for a moment: goes on by itself when it ends. */
@@ -102,6 +104,7 @@ final class ReadAlongPlayer {
         int f = prefs.getInt(key + ".file", 0);
         file = f >= 0 && f < uris.size() ? f : 0;
         pendingMs = f == file ? Math.max(0, prefs.getLong(key + ".ms", 0)) : 0;
+        fromEnd = -1;
         prepare();
         changed();
     }
@@ -115,6 +118,7 @@ final class ReadAlongPlayer {
         names = List.of();
         file = 0;
         pendingMs = 0;
+        fromEnd = -1;
         error = "";
         changed();
     }
@@ -213,6 +217,7 @@ final class ReadAlongPlayer {
         if (!loaded() || f < 0 || f >= uris.size()) return;
         ms = Math.max(0, ms);
         ended = false;
+        fromEnd = -1;
         if (f == file && mp != null && prepared) {
             try {
                 pendingMs = ms;
@@ -230,15 +235,25 @@ final class ReadAlongPlayer {
         changed();
     }
 
-    /** Within the book: over the end of a file to the next, before the start to the end of the previous one. */
+    /** Opens the file at a place counted back from its end (the length is known only once it is prepared). */
+    private void seekFromEnd(int f, long back) {
+        ended = false;
+        file = f;
+        pendingMs = 0;
+        fromEnd = back;
+        prepare();
+        save();
+        changed();
+    }
+
+    /** Within the book: over the end of a file into the next, before the start into the end of the previous one; the rest of the jump goes along. */
     void seekBy(long delta) {
         if (!loaded()) return;
         long target = ms() + delta;
         if (target < 0 && file > 0) {
-            // The length of the previous file is not known without opening it: its start is the nearest thing.
-            seek(file - 1, 0);
+            seekFromEnd(file - 1, -target);
         } else if (duration() > 0 && target > duration() && file + 1 < uris.size()) {
-            seek(file + 1, 0);
+            seek(file + 1, target - duration());
         } else {
             seek(file, Math.max(0, target));
         }
@@ -302,6 +317,11 @@ final class ReadAlongPlayer {
         player.setOnPreparedListener(p -> {
             if (mp != p) return;
             prepared = true;
+            if (fromEnd >= 0) {
+                long length = p.getDuration();
+                pendingMs = length > 0 ? Math.max(0, length - fromEnd) : 0;
+                fromEnd = -1;
+            }
             if (pendingMs > 0) {
                 seeking = true;
                 p.seekTo(pendingMs, MediaPlayer.SEEK_CLOSEST);
@@ -315,6 +335,7 @@ final class ReadAlongPlayer {
             if (file + 1 < uris.size()) {
                 file++;
                 pendingMs = 0;
+                fromEnd = -1;
                 prepare();
             } else {
                 // The end of the book: the place stays at the end, Play starts from the beginning.
