@@ -19,6 +19,7 @@ import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import java.io.IOException;
@@ -64,6 +65,8 @@ public final class SettingsActivity extends Activity {
         content.addView(languageNote);
         showLanguages(List.of());
         findLanguages();
+
+        content.addView(nightSwitch(), MATCH_PARENT, WRAP_CONTENT);
 
         TextView anki = label(R.string.settings_anki, 20, R.color.text);
         anki.setPadding(0, Ui.dp(this, 28), 0, Ui.dp(this, 8));
@@ -124,6 +127,23 @@ public final class SettingsActivity extends Activity {
         t.setTextColor(getColor(color));
         t.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
         return t;
+    }
+
+    // ---------------------------------------------------------------- night
+
+    /** Night colors for this app only, whatever the phone's theme; Android keeps the choice and redraws the screens. */
+    private Switch nightSwitch() {
+        Switch night = new Switch(this);
+        night.setText(R.string.settings_night);
+        night.setTextSize(18);
+        night.setTextColor(getColor(R.color.text));
+        night.setMinHeight(Ui.dp(this, 56));
+        night.setPadding(0, Ui.dp(this, 20), 0, 0);
+        int mode = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        night.setChecked(mode == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        night.setOnCheckedChangeListener((v, checked) -> getSystemService(android.app.UiModeManager.class)
+                .setApplicationNightMode(checked ? android.app.UiModeManager.MODE_NIGHT_YES : android.app.UiModeManager.MODE_NIGHT_NO));
+        return night;
     }
 
     // ---------------------------------------------------------------- language
