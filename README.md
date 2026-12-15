@@ -55,6 +55,7 @@ player → AudioPlaybackCapture → AudioPump → on-device SpeechRecognizer →
 
 The logic that does not need Android is plain Java and is tested without a device.
 Why it is built this way, what was measured and what the recognizer turned out to do: [docs/design.md](docs/design.md).
+The dictionary, its format and the rules for finding the base form of a word: [docs/dictionary.md](docs/dictionary.md).
 
 ## Read Along
 
@@ -156,6 +157,6 @@ The code is under the [MIT license](LICENSE).
 
 The dictionary is not in this repository. The build downloads it from [WikDict](https://www.wikdict.com/): data from Wiktionary
 via DBnary, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). An APK you build contains that data, converted to
-a text file, and the notice about it ([NOTICE.txt](app/notices/NOTICE.txt)). Keep the notice when you share the APK.
+a text file, and the notice about it ([NOTICE.txt](app/notices/NOTICE.txt)). Keep the notice when you share the APK. [How the dictionary is built and used](docs/dictionary.md).
 
 Speech recognition code started in [Local Dictation](https://github.com/bsamsonov/mobile-local-dictation), my offline voice keyboard.
