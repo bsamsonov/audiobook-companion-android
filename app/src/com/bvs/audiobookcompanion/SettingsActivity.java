@@ -155,6 +155,7 @@ public final class SettingsActivity extends Activity {
         for (String tag : installed) if (!tags.contains(tag)) tags.add(tag);
         if (!tags.contains(current)) tags.add(current);   // chosen before its model was removed
         languages.setOnCheckedChangeListener(null);
+        languages.clearCheck();   // else check() of the same id after removeAllViews() is a no-op
         languages.removeAllViews();
         for (int i = 0; i < tags.size(); i++) {
             String tag = tags.get(i);
