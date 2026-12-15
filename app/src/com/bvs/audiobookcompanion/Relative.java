@@ -29,6 +29,16 @@ final class Relative {
     /** Another jump of {@code delta} ms (negative: back) on top of this place. */
     Relative by(long delta) { return new Relative(file, fromEnd, fromEnd ? offset - delta : offset + delta, false); }
 
+    /**
+     * A jump of {@code delta} ms (negative: back) from {@code ms} of {@code file}, whose length is {@code length} (0: not known yet).
+     * Done if it lands in the file (at the end of the book it stops at the end); otherwise the same distance in the neighbour file,
+     * or, while the length is not known and the jump does not go back over the start, waiting for it.
+     */
+    static Relative skip(int file, long ms, long length, long delta, int files) {
+        Relative r = of(file, false, ms).by(delta);
+        return length > 0 || r.offset < 0 ? r.settle(length, files) : r;
+    }
+
     /** With the length of {@link #file}: the place itself, or the same distance left over in the neighbour file. */
     Relative settle(long length, int files) {
         length = Math.max(0, length);

@@ -59,6 +59,12 @@ final class Mp3Index {
         return frame;
     }
 
+    /** Frames the player is always given: a single one (the file opened at its very end) is not recognised as MP3. */
+    static final int MIN_FRAMES = 8;
+
+    /** The frame the player is given the file from for the time: {@link #frameAt}, but with at least {@link #MIN_FRAMES} behind it. */
+    int startFrame(long ms) { return Math.min(frameAt(ms), Math.max(0, offsets.length - MIN_FRAMES)); }
+
     // ---------------------------------------------------------------- reading the file
 
     /** Reads through a window, so that a frame header costs no system call of its own. */
@@ -70,10 +76,11 @@ final class Mp3Index {
         private long winAt = -1;
         private int winLen;
 
-        Src(FileChannel ch, long start) throws IOException {
+        Src(FileChannel ch, long start, long length) throws IOException {
             this.ch = ch;
             this.start = start;
-            size = ch.size() - start;
+            long rest = ch.size() - start;
+            size = length >= 0 ? Math.min(length, rest) : rest;
         }
 
         /** The byte at {@code pos} of the data, or -1 past its end. */
@@ -97,9 +104,14 @@ final class Mp3Index {
         }
     }
 
-    /** Null if the data does not start with MPEG audio frames (not an MP3). */
+    /** Null if the data does not start with MPEG audio frames (not an MP3). The data is the file from {@code start} to its end. */
     static Mp3Index build(FileChannel ch, long start) throws IOException {
-        Src src = new Src(ch, start);
+        return build(ch, start, -1);
+    }
+
+    /** As above, for the {@code length} bytes from {@code start} only (a part of a larger file); negative: to the end of the file. */
+    static Mp3Index build(FileChannel ch, long start, long length) throws IOException {
+        Src src = new Src(ch, start, length);
         if (src.size < 4) return null;
         long pos = id3v2Size(src);
         int[] offsets = new int[1 << 16];
@@ -158,8 +170,11 @@ final class Mp3Index {
         if (f.layer != 1) return false;   // layer III only
         // Xing/Info sits after the side information (which depends on version and channel mode); VBRI at a fixed 32 bytes.
         int sideInfo = f.version == 3 ? (f.mono ? 17 : 32) : (f.mono ? 9 : 17);
-        int base = 4 + (f.crc ? 2 : 0);
-        return tag(src, at + base + sideInfo, "Xing") || tag(src, at + base + sideInfo, "Info") || tag(src, at + base + 32, "VBRI");
+        // LAME puts the tag right after the side information even when the header announces a CRC, others after the CRC: look at both
+        for (int base = 4; base <= 6; base += 2) {
+            if (tag(src, at + base + sideInfo, "Xing") || tag(src, at + base + sideInfo, "Info") || tag(src, at + base + 32, "VBRI")) return true;
+        }
+        return false;
     }
 
     private static boolean tag(Src src, long at, String s) throws IOException {

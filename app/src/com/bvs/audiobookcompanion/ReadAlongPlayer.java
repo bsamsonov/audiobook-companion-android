@@ -75,6 +75,8 @@ final class ReadAlongPlayer {
     private long baseMs;
     /** Changes with every opening and release, so that the answer of an index being built for an older one is dropped. */
     private int openGen;
+    /** The file whose index is being built or read for the opening in progress; its answer opens the file at the place of that moment. */
+    private Uri indexingUri;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "mp3-index");
         t.setDaemon(true);
@@ -290,14 +292,9 @@ final class ReadAlongPlayer {
             pending = pending.by(delta);
             return;
         }
-        long target = ms() + delta;
-        if (target < 0 && file > 0) {
-            seekRelative(Relative.of(file - 1, true, -target));
-        } else if (duration() > 0 && target > duration() && file + 1 < uris.size()) {
-            seekRelative(Relative.of(file + 1, false, target - duration()));
-        } else {
-            seek(file, Math.max(0, target));
-        }
+        Relative r = Relative.skip(file, ms(), duration(), delta, uris.size());
+        if (r.isDone()) seek(r.file, r.ms());
+        else seekRelative(r);   // another file, or this one while its length is not known
     }
 
     /** The headset's next and previous. */
@@ -335,6 +332,7 @@ final class ReadAlongPlayer {
 
     private void release() {
         openGen++;
+        indexingUri = null;
         baseMs = 0;
         if (mp != null) {
             try {
@@ -355,6 +353,8 @@ final class ReadAlongPlayer {
 
     /** Opens the current file at {@code pendingMs}; it starts when ready if the owner wants it. */
     private void prepare() {
+        // The index of this very file is on its way: starting over would only read it twice; it opens at the place of its arrival
+        if (mp == null && loaded() && uris.get(file).equals(indexingUri)) return;
         release();
         if (!loaded()) return;
         Uri uri = uris.get(file);
@@ -363,6 +363,7 @@ final class ReadAlongPlayer {
             return;
         }
         int gen = openGen;
+        indexingUri = uri;
         worker.execute(() -> {
             Mp3Index ix = null;
             try {
@@ -373,6 +374,7 @@ final class ReadAlongPlayer {
             Mp3Index result = ix;
             main.post(() -> {
                 if (gen != openGen) return;
+                indexingUri = null;
                 indexUri = uri;
                 indexed = result;
                 open();
@@ -386,7 +388,8 @@ final class ReadAlongPlayer {
             if (afd == null) return null;
             FileChannel ch = new FileInputStream(afd.getFileDescriptor()).getChannel();   // closed with the descriptor
             long start = afd.getStartOffset();
-            long size = ch.size() - start;
+            long declared = afd.getDeclaredLength();   // less than the rest of the file if the provider hands out a part of it
+            long size = declared >= 0 ? Math.min(declared, ch.size() - start) : ch.size() - start;
             File dir = new File(app.getCacheDir(), "mp3index");
             File cached = new File(dir, hash(uri.toString()) + "-" + size + ".idx");
             if (cached.isFile()) {
@@ -398,7 +401,7 @@ final class ReadAlongPlayer {
                 }
             }
             long t0 = System.currentTimeMillis();
-            Mp3Index ix = Mp3Index.build(ch, start);
+            Mp3Index ix = Mp3Index.build(ch, start, size);
             Log.d(TAG, "index of " + fileNameOf(uri) + ": " + (ix == null ? "not an MP3" : ix.frames() + " frames") + " in "
                     + (System.currentTimeMillis() - t0) + " ms");
             if (ix != null && (dir.isDirectory() || dir.mkdirs())) {
@@ -505,21 +508,18 @@ final class ReadAlongPlayer {
                 prepare();
                 return true;
             }
-            error = "Cannot play " + fileName() + " (" + what + "/" + extra + ")";
             pendingMs = ms();
-            wantPlay = false;
-            release();
-            abandonFocus();
-            main.removeCallbacks(saver);
-            changed();
+            fail("Cannot play " + fileName() + " (" + what + "/" + extra + ")");
             return true;
         });
         try {
             if (ix != null) {
-                int frame = ix.frameAt(pendingMs);
+                pendingMs = Math.min(pendingMs, ix.durationMs());
+                int frame = ix.startFrame(pendingMs);
                 baseMs = ix.timeMs(frame);
                 Log.d(TAG, "open " + fileName() + " at " + pendingMs + " ms: frame " + frame + " starts at " + baseMs + " ms");
                 try (AssetFileDescriptor afd = app.getContentResolver().openAssetFileDescriptor(uris.get(file), "r")) {
+                    if (afd == null) throw new IOException("no file descriptor");
                     long at = ix.offset(frame);
                     player.setDataSource(afd.getFileDescriptor(), afd.getStartOffset() + at, ix.audioEnd() - at);
                 }
@@ -529,15 +529,29 @@ final class ReadAlongPlayer {
             player.prepareAsync();
         } catch (Exception e) {
             Log.e(TAG, "open " + uris.get(file), e);
-            error = "Cannot open " + fileName() + ": " + e.getMessage();
-            wantPlay = false;
-            release();
-            abandonFocus();
-            main.removeCallbacks(saver);
-            changed();
+            if (ix != null) {
+                // The file does not open from the middle: once more as it is, as when the player fails later
+                Log.w(TAG, "playing " + fileName() + " without the frame index");
+                indexed = null;
+                if (resolved) save();
+                prepare();
+                return;
+            }
+            fail("Cannot open " + fileName() + ": " + e.getMessage());
             return;
         }
         if (resolved) save();
+        changed();
+    }
+
+    /** The file cannot be played: stopped, with the jump that was waiting for it (it would never be settled). */
+    private void fail(String message) {
+        error = message;
+        pending = null;
+        wantPlay = false;
+        release();
+        abandonFocus();
+        main.removeCallbacks(saver);
         changed();
     }
 

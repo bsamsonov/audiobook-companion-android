@@ -27,12 +27,14 @@ final class Mp3IndexTest {
         return f;
     }
 
-    private static Mp3Index index(byte[] data) throws Exception {
+    private static Mp3Index index(byte[] data) throws Exception { return index(data, -1); }
+
+    private static Mp3Index index(byte[] data, long length) throws Exception {
         File t = File.createTempFile("mp3idx", ".mp3");
         try {
             Files.write(t.toPath(), data);
             try (RandomAccessFile r = new RandomAccessFile(t, "r")) {
-                return Mp3Index.build(r.getChannel(), 0);
+                return Mp3Index.build(r.getChannel(), 0, length);
             }
         } finally {
             t.delete();
@@ -70,6 +72,12 @@ final class Mp3IndexTest {
         eq(9, x.frameAt(x.timeMs(10) - 1));
         eq(99, x.frameAt(10_000_000));
         eq(0, x.frameAt(-5));
+        // the player is never given less than 8 frames: at the end the start moves back
+        eq(10, x.startFrame(x.timeMs(10)));
+        eq(92, x.startFrame(x.timeMs(92)));
+        eq(92, x.startFrame(x.timeMs(93)));
+        eq(92, x.startFrame(10_000_000));
+        eq(0, index(java.util.Arrays.copyOf(frame(0, 0x11), 208), -1).startFrame(100));
 
         // The cache keeps everything
         ByteArrayOutputStream o = new ByteArrayOutputStream();
@@ -92,6 +100,33 @@ final class Mp3IndexTest {
         eq(20, z.frames());
         eq(0L, z.offset(0));
         eq(208L * 10 + 7, z.offset(10));
+
+        // A part of a larger file (a document provider hands out one chapter of a bigger file): only that part is the book
+        ByteArrayOutputStream tw = new ByteArrayOutputStream();
+        for (int i = 0; i < 30; i++) tw.write(frame(0, 0x33));
+        long firstEnd = tw.size();
+        for (int i = 0; i < 20; i++) tw.write(frame(0, 0x33));
+        Mp3Index part = index(tw.toByteArray(), firstEnd);
+        eq(30, part.frames());
+        eq(firstEnd, part.audioEnd());
+        eq(50, index(tw.toByteArray(), -1).frames());
+        eq(50, index(tw.toByteArray(), 1_000_000).frames());   // a length past the end is the end
+        eq(29, index(tw.toByteArray(), firstEnd - 1).frames());   // a cut frame is not one
+
+        // The Info frame is skipped whether the tag stands before or after the CRC bytes of a header that announces one
+        for (int crcGap = 0; crcGap <= 2; crcGap += 2) {
+            ByteArrayOutputStream c = new ByteArrayOutputStream();
+            byte[] info = infoFrame();
+            info[1] = (byte) 0xf2;   // protection bit 0: a CRC follows the header
+            if (crcGap == 2) {   // the tag after the 2 bytes of CRC
+                for (int k = 3; k >= 0; k--) { info[4 + 17 + 2 + k] = info[4 + 17 + k]; info[4 + 17 + k] = 0; }
+            }
+            c.write(info);
+            for (int i = 0; i < 40; i++) c.write(frame(0, 0x44));
+            Mp3Index ci = index(c.toByteArray());
+            eq(40, ci.frames());
+            eq(208L, ci.offset(0));
+        }
 
         // Not MP3
         eq(null, index(new byte[1000]));
