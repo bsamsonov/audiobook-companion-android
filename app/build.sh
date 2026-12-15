@@ -12,7 +12,8 @@ PLATFORM="$SDK/platforms/android-35/android.jar"
 
 if [ "${1:-}" = "api34" ]; then
     # Compiles against android-34 only, so a call to an API added after Android 14 fails to compile. The JDK's own classes are
-    # replaced by Android 14's core stubs, and every java.* class used must exist in android.jar.
+    # replaced by Android 14's core stubs, but the host JDK still supplies what the stubs lack, so every java.* and javax.* class
+    # (nested ones too) that the bytecode refers to must exist in android.jar.
     API34="$SDK/platforms/android-34"
     if [ ! -f "$API34/android.jar" ] || [ ! -f "$API34/core-for-system-modules.jar" ]; then
         echo "Android SDK Platform 34 is required: $API34 (sdkmanager \"platforms;android-34\")" >&2
@@ -25,10 +26,14 @@ if [ "${1:-}" = "api34" ]; then
     javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API34/android.jar" \
         --limit-modules java.base --patch-module "java.base=$API34/core-for-system-modules.jar" -d build/api34 \
         $(find src build/api34/gen -name '*.java')
-    unzip -Z1 "$API34/android.jar" | sed -n 's/^\(java\/.*\)\.class$/\1/p' | sort -u > build/api34/android-java.txt
-    find build/api34/com -name '*.class' -print0 | xargs -0 javap -v 2>/dev/null \
-        | grep -o 'java/[A-Za-z0-9_/$]*' | sed 's/\$.*//' | sort -u \
-        | grep -v -E '^java/lang/(Record|invoke/.*|runtime/.*)$' > build/api34/used-java.txt
+    jar tf "$API34/android.jar" | sed -n -E 's/^(javax?\/.*)\.class$/\1/p' | sort -u > build/api34/android-java.txt
+    # Only class entries and type descriptors of the constant pool: string literals such as "assets/java/x" are not references.
+    find build/api34/com -name '*.class' -print0 | xargs -0 javap -v 2>/dev/null > build/api34/javap.txt
+    { grep -E '= Class ' build/api34/javap.txt | sed -n 's|.*// ||p' | grep -oE 'javax?/[A-Za-z0-9_/$]+' || true
+      grep -E '= Utf8 +[][()A-Za-z0-9_/$;<>:.+*-]+$' build/api34/javap.txt | grep -oE 'Ljavax?/[A-Za-z0-9_/$]+' | cut -c2- || true
+    } | sort -u \
+        | grep -v -E '^java/lang/(Record|invoke/(LambdaMetafactory|StringConcatFactory|MethodHandles\$Lookup)|runtime/ObjectMethods)$' \
+        > build/api34/used-java.txt
     MISSING=$(comm -23 build/api34/used-java.txt build/api34/android-java.txt)
     if [ -n "$MISSING" ]; then
         echo "Java classes missing on Android 14:" >&2
