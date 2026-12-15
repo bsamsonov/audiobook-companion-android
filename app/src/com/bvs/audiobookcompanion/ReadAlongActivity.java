@@ -18,10 +18,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.text.Layout;
+import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ImageSpan;
+import android.text.style.UnderlineSpan;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.GestureDetector;
@@ -60,7 +62,7 @@ public class ReadAlongActivity extends Activity {
     private static final String TAG = "ReadAlong";
     private static final int REQ_TREE = 10, REQ_NOTIFICATIONS = 11;
     private static final String PREF_TREE = "last_tree", PREF_NOTIFICATIONS_ASKED = "notifications_asked";
-    private static final int TICK_MS = 200;
+    private static final int TICK_MS = 75;
     private static final int KEEP = Integer.MIN_VALUE;
     private static final float[] SPEEDS = {0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
     /** In dp: how far from a word a tap still means it. */
@@ -111,6 +113,12 @@ public class ReadAlongActivity extends Activity {
     private int shownBlock = -1;
     private int markedTop = KEEP;
     private long lastLogged = -1;
+    /** The word heard now: underlined in place, the line is not rebuilt for it. */
+    private final UnderlineSpan underline = new UnderlineSpan();
+    private int heardBlock = -1, heardStart, heardEnd;
+    /** The row the underline sits on. */
+    private TextView underlined;
+    private int controlsState = -1;
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -542,6 +550,8 @@ public class ReadAlongActivity extends Activity {
         marked = shown = null;
         markedBlock = shownBlock = -1;
         current = -2;
+        heardBlock = -1;
+        underlined = null;
         autoScroll = true;
         overlay.setVisibility(View.GONE);
         tape.notifyDataSetChanged();
@@ -606,15 +616,20 @@ public class ReadAlongActivity extends Activity {
 
     private void updateControls() {
         boolean playing = player.wanted();
-        play.setText(Ui.withIcon(this, playing ? R.drawable.pause : R.drawable.play,
-                getString(playing ? R.string.pause : R.string.play)));
         boolean ready = player.loaded();
-        play.setEnabled(ready);
+        // Called every tick: touch the buttons only when something about them changed
+        int state = (playing ? 1 : 0) | (ready ? 2 : 0);
+        if (state != controlsState) {
+            controlsState = state;
+            play.setText(Ui.withIcon(this, playing ? R.drawable.pause : R.drawable.play,
+                    getString(playing ? R.string.pause : R.string.play)));
+            play.setEnabled(ready);
         // Without a map the buttons jump by 15 seconds instead of a sentence, so they are live whenever a book is
-        back.setEnabled(ready);
-        forward.setEnabled(ready);
-        back.setAlpha(ready ? 1f : 0.4f);
-        forward.setAlpha(ready ? 1f : 0.4f);
+            back.setEnabled(ready);
+            forward.setEnabled(ready);
+            back.setAlpha(ready ? 1f : 0.4f);
+            forward.setAlpha(ready ? 1f : 0.4f);
+        }
         String error = player.error();
         if (!error.isEmpty()) showStatus(error);
     }
@@ -624,12 +639,46 @@ public class ReadAlongActivity extends Activity {
         if (loaded == null || loaded.map == null || loaded.sentences == null) return;
         Position p = loaded.map.at(player.file(), player.ms());
         int s = p == null ? -1 : loaded.sentences.indexOf(p);
+        hear(p);
         if (s == current) return;
         boolean first = current == -2;
         current = s;
         Log.d(TAG, "file=" + player.file() + " ms=" + player.ms() + " word=" + p + " sentence=" + s);
         tape.notifyDataSetChanged();
         if (autoScroll && !card.isOpen()) follow(first);
+    }
+
+    /**
+     * The word heard now gets the underline. A word the map does not have is never "heard": the last one stays underlined
+     * until the next one with a time, so nothing blinks.
+     */
+    private void hear(Position p) {
+        if (p == null) {
+            if (heardBlock >= 0) {
+                heardBlock = -1;
+                attach(null);
+            }
+            return;
+        }
+        if (p.block >= loaded.book.blocks.size()) return;
+        Words w = Words.heard(loaded.book.blocks.get(p.block).text, p.offset);
+        if (w == null || p.block == heardBlock && w.start == heardStart) return;
+        heardBlock = p.block;
+        heardStart = w.start;
+        heardEnd = w.end;
+        Log.v(TAG, "underline file=" + player.file() + " ms=" + player.ms() + " word=" + p + " " + w.word());
+        int i = heardBlock - list.getFirstVisiblePosition();
+        attach(i >= 0 && i < list.getChildCount() && list.getChildAt(i) instanceof TextView t ? t : null);
+    }
+
+    /** Moves the underline onto the row (null: nowhere on the screen, it is put on when the row appears). */
+    private void attach(TextView row) {
+        if (underlined != null && underlined.getText() instanceof Spannable old) old.removeSpan(underline);
+        underlined = null;
+        if (row != null && heardBlock >= 0 && row.getText() instanceof Spannable now && heardEnd <= now.length()) {
+            now.setSpan(underline, heardStart, heardEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            underlined = row;
+        }
     }
 
     /** The headset's and the buttons' skip over sentences. */
@@ -871,7 +920,9 @@ public class ReadAlongActivity extends Activity {
                     : block.kind == Block.EPIGRAPH || block.kind == Block.CITE ? Typeface.ITALIC : Typeface.NORMAL;
             view.setTypeface(Typeface.DEFAULT, style);
             view.setPadding(dp(20), dp(heading ? 20 : 6), dp(20), dp(heading ? 10 : 6));
-            view.setText(spans(i, block.text));
+            if (view == underlined) underlined = null;   // its text is replaced, the span goes with it
+            view.setText(spans(i, block.text), TextView.BufferType.SPANNABLE);
+            if (i == heardBlock) attach(view);
             return view;
         }
 

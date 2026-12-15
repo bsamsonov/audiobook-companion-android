@@ -26,6 +26,12 @@ final class Words {
         return new Words(text, a, b);
     }
 
+    /** The word that starts at {@code offset} (a place a sync map gives), or the first one after it if that is not in a word; null if none. */
+    static Words heard(String text, int offset) {
+        if (offset < 0 || offset >= text.length()) return null;
+        return inWord(text, offset) ? at(text, offset) : next(text, offset);
+    }
+
     /** A run of words the reader has selected; {@code start} and {@code end} are edges of words. */
     static Words range(String text, int start, int end) { return new Words(text, start, end); }
 
