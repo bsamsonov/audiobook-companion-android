@@ -26,11 +26,9 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsetsController;
-import android.view.WindowManager;
 import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -72,7 +70,6 @@ public class MainActivity extends Activity {
     private Button button;
     private Button book;
     private Button clear;
-    private CheckBox keepScreenOn;
     private WordCard card;
     private Player player;
     private final Feed feed = new Feed();
@@ -114,29 +111,12 @@ public class MainActivity extends Activity {
         clear.setText(R.string.clear);
         clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(R.string.clear_question)
                 .setPositiveButton(R.string.clear, (d, w) -> clear()).setNegativeButton(R.string.no, null).show());
-        // The phone's own "never turn off" may be limited by a device administrator.
-        // Works only while this window is visible.
-        keepScreenOn = new CheckBox(this);
-        keepScreenOn.setText(R.string.keep_screen_on);
-        keepScreenOn.setTextSize(15);   // as the buttons of the row
-        keepScreenOn.setMaxLines(1);
-        keepScreenOn.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        keepScreenOn.setTextColor(getColor(R.color.text));
-        keepScreenOn.setButtonTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.accent)));
-        keepScreenOn.setChecked(getPreferences(MODE_PRIVATE).getBoolean("keepScreenOn", true));
-        keepScreenOn.setOnCheckedChangeListener((v, on) -> {
-            getPreferences(MODE_PRIVATE).edit().putBoolean("keepScreenOn", on).apply();
-            applyKeepScreenOn();
-        });
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         button.setMinWidth(dp(88));   // the row does not move when Start becomes Stop
         bar.addView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
-        // Between the buttons, so that Clear is far from Stop. Only the box and its text react, not the free place around;
-        // with a very large font it is the text that gives way, not the buttons.
-        FrameLayout middle = new FrameLayout(this);
-        middle.addView(keepScreenOn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48), Gravity.CENTER));
-        bar.addView(middle, new LinearLayout.LayoutParams(0, dp(48), 1));
+        // An empty place between the buttons, so that Clear is far from Stop.
+        bar.addView(new View(this), new LinearLayout.LayoutParams(0, dp(48), 1));
         bar.addView(clear, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
         Button settings = Ui.button(this, false);
         settings.setText("⚙");
@@ -436,16 +416,7 @@ public class MainActivity extends Activity {
                 .putExtra(CaptureService.EXTRA_RESULT, result).putExtra(CaptureService.EXTRA_DATA, data));
     }
 
-    private void applyKeepScreenOn() {
-        if (CaptureService.active && keepScreenOn.isChecked()) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        } else {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
-    }
-
     private void show() {
-        applyKeepScreenOn();
         button.setText(CaptureService.active ? R.string.stop : R.string.start);
         Ui.style(button, CaptureService.active ? Ui.SECOND : Ui.MAIN);
         button.setEnabled(!CaptureService.stopping);   // the last phrase is still awaited

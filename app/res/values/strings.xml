@@ -10,7 +10,6 @@
     <string name="stop_question">Stop listening? The text stays and the book goes on playing. The next start will ask for permission to capture the sound again.</string>
     <string name="book_pause">Pause the book</string>
     <string name="book_play">Resume the book</string>
-    <string name="keep_screen_on">Keep screen on</string>
     <string name="clear">Clear</string>
     <string name="clear_question">Clear the text? Saved words stay.</string>
     <string name="hint">Play a book and tap Start: its text will appear here.\n\nTap a word: the book pauses and the translation opens below. The text stays in sight, so you can tap one word after another. Hold a word and slide to pick a phrase. Tap outside the words or Continue: the translation closes and the book goes on.\n\nThe last 2–3 screens of text are kept.</string>
