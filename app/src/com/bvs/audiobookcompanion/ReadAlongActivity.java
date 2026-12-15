@@ -610,11 +610,11 @@ public class ReadAlongActivity extends Activity {
                 getString(playing ? R.string.pause : R.string.play)));
         boolean ready = player.loaded();
         play.setEnabled(ready);
-        boolean sync = loaded != null && loaded.map != null && loaded.sentences != null;
-        back.setEnabled(sync);
-        forward.setEnabled(sync);
-        back.setAlpha(sync ? 1f : 0.4f);
-        forward.setAlpha(sync ? 1f : 0.4f);
+        // Without a map the buttons jump by 15 seconds instead of a sentence, so they are live whenever a book is
+        back.setEnabled(ready);
+        forward.setEnabled(ready);
+        back.setAlpha(ready ? 1f : 0.4f);
+        forward.setAlpha(ready ? 1f : 0.4f);
         String error = player.error();
         if (!error.isEmpty()) showStatus(error);
     }
