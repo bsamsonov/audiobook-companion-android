@@ -56,6 +56,22 @@ player → AudioPlaybackCapture → AudioPump → on-device SpeechRecognizer →
 The logic that does not need Android is plain Java and is tested without a device.
 Why it is built this way, what was measured and what the recognizer turned out to do: [docs/design.md](docs/design.md).
 
+## Read Along
+
+A second launcher icon, "Read Along", plays the audiobook itself and shows its text: the sentence that is heard is highlighted and kept
+in the upper part of the screen; a tap on a word pauses the book and opens the translation card, closing the card goes on.
+Scroll the text yourself and the highlight stops pulling it: "Back to current" returns, "Play from here" plays from the first sentence on the screen.
+
+1. Put the audio files (they play in the order of their names), one EPUB or FB2 of the same book and, if you have it, the sync map in one folder.
+2. Make the map on a PC (whisper.cpp recognizes the audio, the text of the book is matched with it; needs `app/build.sh test` first):
+
+       export WHISPER_CLI=~/tools/whisper.cpp/build/bin/whisper-cli WHISPER_MODEL=ggml-small.bin
+       tools/align_book.py book.epub ch01.mp3 ch02.mp3 -o book.sync.tsv
+
+3. Keep `book.sync.tsv` in the book folder, or, if that folder is not yours to write in, push it to the app's own folder
+   `adb push book.sync.tsv /sdcard/Android/data/com.bvs.audiobookcompanion/files/sync/<folder name>.sync.tsv`.
+4. In the app choose the folder. Without a map the text and the audio simply go on separately. Speed and another book are in the gear.
+
 ## Recognition quality
 
 Compared word by word with Whisper large-v3-turbo on the same sound (`tools/compare.py`). Whisper makes mistakes too, so this
