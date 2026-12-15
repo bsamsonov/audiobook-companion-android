@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.speech.RecognitionSupport;
 import android.speech.RecognitionSupportCallback;
@@ -12,6 +13,7 @@ import android.speech.SpeechRecognizer;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowInsetsController;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -87,8 +89,12 @@ public final class SettingsActivity extends Activity {
         root.setFitsSystemWindows(true);
         root.setBackgroundColor(getColor(R.color.background));
         setContentView(root);
-        getWindow().setStatusBarColor(getColor(R.color.surface));
+        getWindow().setStatusBarColor(getColor(R.color.background));   // as on the main screen
         getWindow().setNavigationBarColor(getColor(R.color.background));
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow().getInsetsController().setSystemBarsAppearance(night ? 0 : bars, bars);
 
         if (saved != null) transferStatus.setText(saved.getCharSequence("transferStatus"));
         if (getLastNonConfigurationInstance() instanceof Transfer running) watchTransfer(running);

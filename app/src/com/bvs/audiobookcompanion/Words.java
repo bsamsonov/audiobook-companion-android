@@ -40,6 +40,7 @@ final class Words {
 
     /** The same word in a newer version of the text, the nearest to the old place; null if it is gone. */
     Words in(String newer) {
+        if (newer.equals(text)) return this;   // a finished phrase; a selected range would not be found word by word
         Words best = null;
         for (Words w = next(newer, 0); w != null; w = next(newer, w.end)) {
             if (w.word().equalsIgnoreCase(word())

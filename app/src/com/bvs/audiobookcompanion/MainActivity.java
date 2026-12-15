@@ -22,6 +22,7 @@ import android.text.style.BackgroundColorSpan;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsetsController;
@@ -161,6 +162,14 @@ public class MainActivity extends Activity {
             private boolean tap;
             private Hit hit;
             private float x, y;
+            /** A long press on a finished phrase: then the finger selects words of that phrase. */
+            private Hit anchor, selection;
+            private final Runnable select = () -> {
+                if (!tap || hit == null || hit.phrase == null || !latin(hit.words.word())) return;
+                anchor = selection = hit;
+                Ui.buzz(this);
+                mark(hit.words, feed.phrases.indexOf(hit.phrase));
+            };
 
             @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
                 super.onSizeChanged(w, h, oldW, oldH);   // forgets a position set before
@@ -182,16 +191,20 @@ public class MainActivity extends Activity {
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
                 int action = e.getActionMasked();
                 touching = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+                if (anchor != null) return selecting(e, action);
                 if (action == MotionEvent.ACTION_DOWN) {
                     tap = true;
                     x = e.getX();
                     y = e.getY();
                     hit = find(x, y);   // now: the text may change before the finger goes up
+                    removeCallbacks(select);
+                    postDelayed(select, ViewConfiguration.getLongPressTimeout());
                 } else if (action == MotionEvent.ACTION_POINTER_DOWN || Math.hypot(e.getX() - x, e.getY() - y) > dp(SLIP)) {
                     tap = false;
                 } else if (tap && action == MotionEvent.ACTION_MOVE) {
                     return true;   // the list would begin to scroll earlier
                 }
+                if (!tap || !touching) removeCallbacks(select);
                 boolean handled = super.dispatchTouchEvent(e);
                 if (tap && action == MotionEvent.ACTION_UP) {
                     if (hit != null) openCard(hit);
@@ -199,6 +212,39 @@ public class MainActivity extends Activity {
                 }
                 if (!touching) MainActivity.this.show();   // what came while the finger was down
                 return handled;
+            }
+
+            /**
+             * The list has seen only the down and small moves: it neither scrolls nor flings. The phrase can't change or
+             * go away meanwhile, as the feed waits for the finger (see show()).
+             */
+            private boolean selecting(MotionEvent e, int action) {
+                if (action == MotionEvent.ACTION_MOVE) {
+                    Hit h = find(e.getX(), e.getY());
+                    if (h != null && h.phrase == anchor.phrase) {
+                        Words a = anchor.words, b = h.words;
+                        Words range = Words.range(a.text, Math.min(a.start, b.start), Math.max(a.end, b.end));
+                        if (range.start != selection.words.start || range.end != selection.words.end) {
+                            selection = new Hit(range, Math.min(anchor.at, h.at), anchor.phrase);
+                            mark(range, feed.phrases.indexOf(anchor.phrase));
+                        }
+                    }
+                    return true;
+                }
+                if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) return true;
+                Hit chosen = selection;
+                anchor = selection = null;
+                tap = false;
+                touching = false;
+                MotionEvent cancel = MotionEvent.obtain(e);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                if (action == MotionEvent.ACTION_UP) openCard(chosen);
+                else if (card.isOpen()) card.close();   // the card would show another word than the marked one
+                else mark(null, -1);
+                MainActivity.this.show();
+                return true;
             }
         };
         list.setDivider(null);
@@ -435,7 +481,10 @@ public class MainActivity extends Activity {
 
     private void openCard(Hit hit) {
         // The dictionary is English: a book in another language is only a transcript, and a tap must not stop the player.
-        if (!latin(hit.words.word())) return;
+        if (!latin(hit.words.word())) {
+            card.close();   // as a tap past the words
+            return;
+        }
         checkEnd();
         int position = hit.phrase == null ? feed.getCount() : feed.phrases.indexOf(hit.phrase);
         markedTop = KEEP;
