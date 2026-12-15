@@ -11,6 +11,7 @@ import android.media.PlaybackParams;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.util.Log;
 
 import java.util.ArrayList;
@@ -105,6 +106,18 @@ final class ReadAlongPlayer {
         changed();
     }
 
+    /** No book at all: the notification and the session must not show the previous one. */
+    void unload() {
+        stop();
+        key = null;
+        title = "";
+        uris = List.of();
+        names = List.of();
+        file = 0;
+        pendingMs = 0;
+        changed();
+    }
+
     boolean loaded() { return key != null && !uris.isEmpty(); }
     String key() { return key; }
     String title() { return title; }
@@ -151,7 +164,12 @@ final class ReadAlongPlayer {
 
     void play() {
         if (!loaded()) return;
-        if (!requestFocus()) return;
+        // The service first: from Android 15 on a background app is not given the focus without one
+        app.startForegroundService(new Intent(app, ReadAlongService.class));
+        if (!requestFocus()) {
+            changed();   // the service lets go of the foreground
+            return;
+        }
         error = "";
         if (ended) {
             ended = false;
@@ -161,8 +179,6 @@ final class ReadAlongPlayer {
         }
         wantPlay = true;
         lostTransient = false;
-        // The service turns the player into a foreground one before the app is left.
-        app.startForegroundService(new Intent(app, ReadAlongService.class));
         if (mp == null) prepare();
         else if (prepared) start();
         main.removeCallbacks(saver);
@@ -247,7 +263,10 @@ final class ReadAlongPlayer {
 
     /** Release the files; the place is kept. */
     void stop() {
-        if (key != null) save();
+        if (key != null) {
+            pendingMs = ms();   // the player is gone below: a second save must not write an older place
+            save();
+        }
         wantPlay = false;
         lostTransient = false;
         main.removeCallbacks(saver);
@@ -276,6 +295,7 @@ final class ReadAlongPlayer {
         if (!loaded()) return;
         MediaPlayer player = new MediaPlayer();
         mp = player;
+        player.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK);   // the CPU stays on with the screen off
         player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
         player.setOnPreparedListener(p -> {
@@ -327,6 +347,9 @@ final class ReadAlongPlayer {
             error = "Cannot open " + fileName() + ": " + e.getMessage();
             wantPlay = false;
             release();
+            abandonFocus();
+            main.removeCallbacks(saver);
+            changed();
         }
     }
 
@@ -385,6 +408,8 @@ final class ReadAlongPlayer {
                 if (lostTransient && wantPlay) {
                     lostTransient = false;
                     if (mp != null && prepared) start();
+                    main.removeCallbacks(saver);
+                    main.postDelayed(saver, SAVE_MS);
                 }
                 break;
             case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:

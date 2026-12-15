@@ -305,6 +305,15 @@ public class ReadAlongActivity extends Activity {
         recreate();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        card.setAnkiAvailable(AnkiDroid.isAvailable(this));
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] names, int[] results) {
+        if (req == WordCard.REQ_ANKI) card.onPermission();   // refused: the word goes to the file only
+    }
+
     @Override protected void onStart() {
         super.onStart();
         started = true;
@@ -348,6 +357,7 @@ public class ReadAlongActivity extends Activity {
         } catch (SecurityException e) {
             Log.w(TAG, "persistable permission", e);
         }
+        closeCardForGood();
         player.stop();
         kept = null;
         prefs.edit().putString(PREF_TREE, tree.toString()).apply();
@@ -370,6 +380,15 @@ public class ReadAlongActivity extends Activity {
             main.post(() -> {
                 if (destroyed) return;
                 if (result == null) {
+                    // Not the previous book either: the notification and the session must not show it
+                    loaded = null;
+                    kept = null;
+                    current = -1;
+                    closeCardForGood();
+                    player.unload();
+                    title.setText("");
+                    tape.notifyDataSetChanged();
+                    updateControls();
                     showStatus(getString(R.string.book_failed, failed));
                     showEmpty(true);
                     return;
@@ -401,6 +420,9 @@ public class ReadAlongActivity extends Activity {
                 if (lower.endsWith(".sync.tsv")) {
                     sync = name;
                     syncId = id;
+                } else if (lower.matches(".*\\.(m3u|m3u8|pls)") || "audio/x-mpegurl".equals(mime) || "audio/x-scpls".equals(mime)
+                        || "audio/mpegurl".equals(mime)) {
+                    continue;   // a playlist is not a sound
                 } else if (mime != null && mime.startsWith("audio/") || lower.matches(".*\\.(mp3|m4a|m4b|ogg|opus|aac|flac|wav)")) {
                     audio.add(new String[]{name, id});
                 } else {
@@ -502,7 +524,14 @@ public class ReadAlongActivity extends Activity {
         return Integer.compare(a.length() - i, b.length() - j);
     }
 
+    /** The book goes away: the card must not bring it back with its Continue. */
+    private void closeCardForGood() {
+        resumeAfterCard = false;
+        card.close();
+    }
+
     private void show(Loaded l) {
+        closeCardForGood();
         loaded = l;
         title.setText(l.title);
         showStatus(l.note);
@@ -621,6 +650,11 @@ public class ReadAlongActivity extends Activity {
         }
         target = Math.max(0, Math.min(target, sentences.size() - 1));
         long[] t = loaded.map.timeOf(sentences.start(target));
+        // A sentence with no word of its own in the map is heard at the time of the next one: go on back until it is before now
+        while (direction < 0 && target > 0 && (t == null || t[0] > player.file() || t[0] == player.file() && t[1] >= player.ms())) {
+            target--;
+            t = loaded.map.timeOf(sentences.start(target));
+        }
         if (t == null) return;
         player.seek((int) t[0], t[1]);
         setAutoScroll(true);

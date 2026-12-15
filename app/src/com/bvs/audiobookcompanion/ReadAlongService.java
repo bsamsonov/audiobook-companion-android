@@ -61,13 +61,18 @@ public class ReadAlongService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
+        // startForegroundService() must be answered at once, whatever the player says; before the player asks for the focus
+        goForeground();
+        if (!player.loaded()) {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            foreground = false;
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (ACTION_TOGGLE.equals(action)) player.toggle();
         else if (ACTION_BACK.equals(action)) player.skip(-1);
         else if (ACTION_FORWARD.equals(action)) player.skip(1);
-        // startForegroundService() must be answered at once, whatever the player says
-        goForeground();
         update();
-        if (!player.loaded()) stopSelf();
         return START_NOT_STICKY;
     }
 
@@ -78,6 +83,7 @@ public class ReadAlongService extends Service {
         player.removeListener(listener);
         unregisterReceiver(noisy);
         session.release();
+        getSystemService(NotificationManager.class).cancel(ID);
         super.onDestroy();
     }
 
