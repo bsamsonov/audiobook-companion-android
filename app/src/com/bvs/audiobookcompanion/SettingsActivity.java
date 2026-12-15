@@ -42,11 +42,15 @@ public final class SettingsActivity extends Activity {
 
     private SharedPreferences settings;
     private RadioGroup languages;
-    private List<String> installedLanguages = List.of();
+    /** null while unknown: the query has not answered or failed, so nothing is marked missing. */
+    private List<String> installedLanguages;
     private final SharedPreferences.OnSharedPreferenceChangeListener languageWatch = (p, key) -> {
         if (!CaptureService.PREF_LANGUAGE.equals(key)) return;
         RadioButton selected = languages.findViewById(languages.getCheckedRadioButtonId());
-        if (selected == null || !language(this).equals(selected.getTag())) showLanguages(installedLanguages);
+        if (selected != null && language(this).equals(selected.getTag())) return;
+        // The run has rolled back from a model that is gone: ask the phone again, the list may be stale.
+        showLanguages(installedLanguages);
+        if (this.recognizer == null) findLanguages();
     };
     private TextView languageNote, ankiStatus, transferStatus;
     private Button transferButton;
@@ -69,7 +73,7 @@ public final class SettingsActivity extends Activity {
         content.addView(languages, MATCH_PARENT, WRAP_CONTENT);
         languageNote = label(0, 15, R.color.muted);
         content.addView(languageNote);
-        showLanguages(List.of());
+        showLanguages(null);
         settings.registerOnSharedPreferenceChangeListener(languageWatch);
         findLanguages();
 
@@ -185,22 +189,22 @@ public final class SettingsActivity extends Activity {
         String current = language(this);
         List<String> tags = new ArrayList<>();
         tags.add(CaptureService.DEFAULT_LANGUAGE);
-        for (String tag : installed) if (!tags.contains(tag)) tags.add(tag);
+        if (installed != null) for (String tag : installed) if (!tags.contains(tag)) tags.add(tag);
         if (!tags.contains(current)) tags.add(current);   // chosen before its model was removed
         languages.setOnCheckedChangeListener(null);
         languages.clearCheck();   // else check() of the same id after removeAllViews() is a no-op
         languages.removeAllViews();
         for (int i = 0; i < tags.size(); i++) {
             String tag = tags.get(i);
-            boolean available = installed.contains(tag);
+            boolean available = installed == null || installed.contains(tag);
             RadioButton b = new RadioButton(this);
             b.setId(i + 1);
             b.setTag(tag);
             b.setText(available ? name(tag) : name(tag) + " — " + getString(R.string.settings_language_missing));
             b.setEnabled(available);
             b.setTextSize(18);
-            b.setTextColor(getColor(R.color.text));
-            b.setButtonTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.accent)));
+            b.setTextColor(getColor(available ? R.color.text : R.color.muted));
+            b.setButtonTintList(android.content.res.ColorStateList.valueOf(getColor(available ? R.color.accent : R.color.muted)));
             b.setMinHeight(Ui.dp(this, 56));
             languages.addView(b, MATCH_PARENT, WRAP_CONTENT);
             if (tag.equals(current)) languages.check(b.getId());
