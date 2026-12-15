@@ -611,7 +611,7 @@ public class ReadAlongActivity extends Activity {
         label.setText(getString(R.string.font_size_value, fontPx));
         sample.setTextSize(TypedValue.COMPLEX_UNIT_PX, fontPx);
         box.addView(label);
-        box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));   // the whole row takes the touch
         box.addView(sample);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int size, boolean fromUser) {
