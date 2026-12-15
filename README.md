@@ -24,8 +24,12 @@ alike, so this app works next to the player and does not replace it.
 - A tap on a word pauses the player and opens its translation in the lower half of the screen. The text stays in sight, so
   you can tap one word after another. **Continue** closes the translation and starts the book again.
 - Finds the dictionary form (*flew* → *fly*) and expressions (*gave up* → *give up*).
+- Hold a word and slide to select a phrase within one sentence of the text; the phrase opens like a word.
 - **To Anki** makes a card with the word, the meanings you picked and the sentence from the book. Saved words also go to a
   TSV file in Downloads, so nothing is lost without AnkiDroid.
+- **Settings** (the gear in the row of buttons): the language of the book, from the recognition models installed on the
+  phone, and **Transfer saved words to Anki**: words from the file that are not in Anki yet go to the deck. A book in
+  another language gives only the text, without translation.
 - Large buttons, and a tap that misses takes the nearest word: it is meant to be used on a run.
 - Day and night colors, English and Russian interface.
 
@@ -68,11 +72,11 @@ Mistakes fall mostly on names and rare words, and those are often the ones you w
 
 ## Status and limits
 
-Version 0.8, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
+Version 0.11, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
 
 - Capture goes on with the **screen locked**: checked on this phone, over three minutes of reading with the screen off, no gaps in the text. Battery use is not measured.
 - After a pause the player rewinds a little. The repeated words are removed from the text, but now and then a sentence or two appears twice.
-- Needs Android 14+ and an on-device recognition model for English (US). Other phones are not tested.
+- Needs Android 14+ and an on-device recognition model for the language of the book (English (US) by default). Other phones are not tested.
 - An app may forbid capturing its sound; then there is nothing to recognize.
 - Pause and play are sent as a media key, and Android decides which player gets it. With several players open it may be the wrong one.
 - Android asks for permission to capture on every start.
@@ -94,7 +98,8 @@ The APK is a debug build signed with a key generated on your machine.
 ## Use
 
 1. Start a book in your player, open Audiobook Companion and tap **Start**. Allow recording and sound capture.
-2. Tap a word. Tap meanings to choose what goes on the card, then **To Anki** or **Continue**.
+2. Tap a word, or hold it and slide to select a phrase. Tap meanings to choose what goes on the card, then **To Anki** or **Continue**.
+3. For a book in another language, choose it under the gear before **Start**.
 
 Cards go to the deck `English::Audiobooks`. To choose another one (the app asks to confirm):
 
