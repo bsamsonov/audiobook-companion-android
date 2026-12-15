@@ -118,12 +118,16 @@ public class MainActivity extends Activity {
         // An empty place between the buttons, so that Clear is far from Stop.
         bar.addView(new View(this), new LinearLayout.LayoutParams(0, dp(48), 1));
         bar.addView(clear, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
-        Button settings = Ui.button(this, false);
-        settings.setText("⚙");
-        settings.setTextSize(22);
+        // A drawn gear: the glyph is wider in some phone fonts and turns into "...".
+        android.widget.ImageButton settings = new android.widget.ImageButton(this);
+        settings.setImageResource(R.drawable.gear);
+        settings.setImageTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.accent)));
+        android.util.TypedValue ripple = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true);
+        settings.setBackgroundResource(ripple.resourceId);
         settings.setContentDescription(getString(R.string.settings));
         settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
-        bar.addView(settings, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        bar.addView(settings, new LinearLayout.LayoutParams(dp(56), dp(48)));
         message = new TextView(this);
         message.setTextSize(15);
         message.setTextColor(getColor(R.color.text));
