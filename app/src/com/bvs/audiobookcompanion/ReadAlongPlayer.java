@@ -271,7 +271,7 @@ final class ReadAlongPlayer {
                 Log.w(TAG, "seek", e);
             }
         } else {
-            markJump();
+            if (f != file) markJump();   // the same file still opening: its place is the one asked for now
             file = f;
             pendingMs = ms;
             prepare();
@@ -582,10 +582,13 @@ final class ReadAlongPlayer {
             rollback = false;
         }
         pending = null;
+        indexUri = null;   // a retry reads the file again (the failure may have been for a moment)
+        indexed = null;
         wantPlay = false;
         release();
         abandonFocus();
         main.removeCallbacks(saver);
+        save();   // the place gone back to: the jump may have kept an older one from being saved
         changed();
     }
 
