@@ -79,6 +79,8 @@ public class MainActivity extends Activity {
      */
     private boolean follow = true;
     private boolean touching;
+    /** A finger is selecting words of a phrase; Back during it abandons the selection, and the release opens nothing. */
+    private boolean selecting, abandoned;
     /** Until then (uptime) touches are dropped: the second tap of a shaking hand would hit what has just come under it. */
     private long quietUntil;
     private boolean dropping;
@@ -154,6 +156,8 @@ public class MainActivity extends Activity {
             private final Runnable select = () -> {
                 if (!tap || hit == null || hit.phrase == null || !hit.canTranslate()) return;
                 anchor = selection = hit;
+                selecting = true;
+                abandoned = false;
                 Ui.buzz(this);
                 mark(hit.words, feed.phrases.indexOf(hit.phrase));
             };
@@ -207,7 +211,7 @@ public class MainActivity extends Activity {
              */
             private boolean selecting(MotionEvent e, int action) {
                 if (action == MotionEvent.ACTION_MOVE) {
-                    Hit h = find(e.getX(), e.getY());
+                    Hit h = abandoned ? null : find(e.getX(), e.getY());
                     if (h != null && h.phrase == anchor.phrase) {
                         Words a = anchor.words, b = h.words;
                         Words range = Words.range(a.text, Math.min(a.start, b.start), Math.max(a.end, b.end));
@@ -220,14 +224,16 @@ public class MainActivity extends Activity {
                 }
                 if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) return true;
                 Hit chosen = selection;
+                boolean open = action == MotionEvent.ACTION_UP && !abandoned;
                 anchor = selection = null;
+                selecting = abandoned = false;
                 tap = false;
                 touching = false;
                 MotionEvent cancel = MotionEvent.obtain(e);
                 cancel.setAction(MotionEvent.ACTION_CANCEL);
                 super.dispatchTouchEvent(cancel);
                 cancel.recycle();
-                if (action == MotionEvent.ACTION_UP) openCard(chosen);
+                if (open) openCard(chosen);
                 else if (card.isOpen()) card.close();   // the card would show another word than the marked one
                 else mark(null, -1);
                 MainActivity.this.show();
@@ -304,7 +310,11 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (card.isOpen()) card.close();
+        if (selecting) {
+            abandoned = true;   // the finger is still down: its release must not open the card again
+            if (card.isOpen()) card.close();
+            else mark(null, -1);
+        } else if (card.isOpen()) card.close();
         else super.onBackPressed();
     }
 
