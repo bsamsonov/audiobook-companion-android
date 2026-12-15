@@ -65,6 +65,8 @@
     <string name="sync_mismatch">The sync map is for other audio files: ignored</string>
     <string name="sentence_back">Previous sentence</string>
     <string name="sentence_forward">Next sentence</string>
+    <string name="skip_back_15">Back 15 seconds</string>
+    <string name="skip_forward_15">Forward 15 seconds</string>
     <string name="back_to_current">Back to current</string>
     <string name="play_from_here">Play from here</string>
     <string name="speed">Speed</string>

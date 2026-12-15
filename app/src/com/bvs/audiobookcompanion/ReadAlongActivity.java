@@ -620,9 +620,13 @@ public class ReadAlongActivity extends Activity {
         boolean playing = player.wanted();
         boolean ready = player.loaded();
         // Called every tick: touch the buttons only when something about them changed
-        int state = (playing ? 1 : 0) | (ready ? 2 : 0);
+        boolean sync = loaded != null && loaded.map != null && loaded.sentences != null;
+        int state = (playing ? 1 : 0) | (ready ? 2 : 0) | (sync ? 4 : 0);
         if (state != controlsState) {
             controlsState = state;
+            // The same buttons jump a sentence with a map and 15 seconds without one
+            back.setContentDescription(getString(sync ? R.string.sentence_back : R.string.skip_back_15));
+            forward.setContentDescription(getString(sync ? R.string.sentence_forward : R.string.skip_forward_15));
             play.setText(Ui.withIcon(this, playing ? R.drawable.pause : R.drawable.play,
                     getString(playing ? R.string.pause : R.string.play)));
             play.setEnabled(ready);

@@ -63,6 +63,8 @@
     <string name="sync_mismatch">Карта синхронизации от других файлов: не используется</string>
     <string name="sentence_back">Предыдущее предложение</string>
     <string name="sentence_forward">Следующее предложение</string>
+    <string name="skip_back_15">Назад на 15 секунд</string>
+    <string name="skip_forward_15">Вперёд на 15 секунд</string>
     <string name="back_to_current">К текущему</string>
     <string name="play_from_here">Играть отсюда</string>
     <string name="speed">Скорость</string>
