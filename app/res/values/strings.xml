@@ -48,7 +48,6 @@
     <string name="settings_language">Language of the book</string>
     <string name="settings_language_en">Tap a word for its translation.</string>
     <string name="settings_language_other">Only the text: words of this language have no translation.</string>
-    <string name="settings_language_next_start">Works from the next Start.</string>
     <string name="settings_anki">Anki</string>
     <string name="settings_transfer">Transfer saved words to Anki</string>
     <string name="settings_transfer_about">Words saved to the file go to the deck; those already in Anki are skipped.</string>

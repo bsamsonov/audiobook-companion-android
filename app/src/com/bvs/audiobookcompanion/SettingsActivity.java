@@ -180,7 +180,6 @@ public final class SettingsActivity extends Activity {
     private void showNote() {
         boolean english = language(this).startsWith("en");
         String note = getString(english ? R.string.settings_language_en : R.string.settings_language_other);
-        if (CaptureService.active) note += "\n" + getString(R.string.settings_language_next_start);
         languageNote.setText(note);
     }
 

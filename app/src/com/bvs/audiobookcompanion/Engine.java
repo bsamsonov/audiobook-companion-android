@@ -52,7 +52,7 @@ final class Engine implements PhraseTracker.Sink {
     private final AudioPump pump;
     private final EventLog log;
     private final Listener listener;
-    private final String language;
+    private String language;
     private final boolean formatting;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final PhraseTracker phrases = new PhraseTracker(this);
@@ -126,6 +126,14 @@ final class Engine implements PhraseTracker.Sink {
             log.add("stall");
             endSession(100);
         }
+    }
+
+    /** Another language from the settings: the session ends as after a stall, the next one listens in the new language. */
+    void setLanguage(String language) {
+        if (!running || language.equals(this.language)) return;
+        this.language = language;
+        log.add("language", "language", language);
+        endSession(100);
     }
 
     /** The same as a failure of the session. */

@@ -43,6 +43,11 @@ import java.util.Locale;
  * Android/data/(package)/files/(run id)/.
  */
 public class CaptureService extends Service implements AudioPump.Listener, Engine.Listener {
+    /** Another language in the settings: the run goes on in it. A field, as the preferences keep their listeners weakly. */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener languageWatch = (p, key) -> {
+        if (PREF_LANGUAGE.equals(key) && this.engine != null) this.engine.setLanguage(p.getString(PREF_LANGUAGE, DEFAULT_LANGUAGE));
+    };
+
     private static final String TAG = "AbCompanion";
     private static final String CHANNEL = "capture";
     static final String ACTION_STOP = "stop";
@@ -141,7 +146,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         pump = new AudioPump(this);
         log = new EventLog(new File(dir, "events.jsonl"), pump::now);
         boolean formatting = intent.getBooleanExtra(EXTRA_FORMATTING, true);
-        // Taken once per run: a change in the settings works from the next Start.
+        // A change in the settings reaches the run at once, see languageWatch.
         String language = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE).getString(PREF_LANGUAGE, DEFAULT_LANGUAGE);
         log.add("start", "source", file == null ? "capture" : file, "formatting", formatting, "language", language,
                 "battery_uah", charge());
@@ -160,6 +165,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         }
         engine = new Engine(this, pump, log, language, formatting, this);
         engine.start();
+        getSharedPreferences(WordCard.PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(languageWatch);
         message = "";
         changed();
     }
@@ -216,6 +222,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
             getSystemService(AudioManager.class).unregisterAudioDeviceCallback(devices);
             watching = false;
         }
+        getSharedPreferences(WordCard.PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(languageWatch);
         if (log != null) { log.add("end"); log.close(); }
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         pump = null;
