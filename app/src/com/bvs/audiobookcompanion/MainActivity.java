@@ -475,9 +475,10 @@ public class MainActivity extends Activity {
         }
         int position = hit.phrase == null ? feed.getCount() : feed.phrases.indexOf(hit.phrase);
         // The same word once more: as Continue, the card closes and the book goes on. Compared with the word of the card,
-        // not with the mark: a selection marks its phrase before it opens.
-        if (card.isOpen() && shown != null && shownRow == position
-                && shown.start == hit.words.start && shown.end == hit.words.end) {
+        // not with the mark: a selection marks its phrase before it opens. The phrase in progress is corrected while it
+        // is heard and its offsets move, so the word of the card is looked for in the text as it is now.
+        Words open = card.isOpen() && shown != null && shownRow == position ? shown.in(hit.words.text) : null;
+        if (open != null && open.start == hit.words.start && open.end == hit.words.end) {
             card.close();
             return;
         }

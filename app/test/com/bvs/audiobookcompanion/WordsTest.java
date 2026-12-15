@@ -44,6 +44,10 @@ public final class WordsTest {
         check("0", String.valueOf(the.in("The dog").start));
         check("null", String.valueOf(the.in("then other words")));
         check("null", String.valueOf(the.in("")));
+        // A live phrase is corrected: the word of the card moves with the text, another word at its old place is not it.
+        Words cat = Words.at("the cat sat", 5);
+        check("2", String.valueOf(cat.in("a cat sat").start));
+        check("null", String.valueOf(cat.in("the car sat")));
 
         check("dog", Words.next("so - the dog", 8).word());
         check("well-fed", Words.next("a well-fed cat", 7).word());
