@@ -69,12 +69,11 @@ def read_book(path):
 
 
 def audio_fingerprint(path):
-    """Hash of the first and last megabyte and the size: tells apart files of the same name and size."""
-    h = hashlib.sha1(str(os.path.getsize(path)).encode())
+    """Hash of the whole file: tells apart audio of the same name and size."""
+    h = hashlib.sha1()
     with open(path, 'rb') as f:
-        h.update(f.read(1 << 20))
-        f.seek(max(0, os.path.getsize(path) - (1 << 20)))
-        h.update(f.read())
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
     return h.hexdigest()
 
 
