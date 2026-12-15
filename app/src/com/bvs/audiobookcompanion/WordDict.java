@@ -135,8 +135,9 @@ final class WordDict {
         if (strict == null || kind == Kind.EXACT || kind == Kind.APOSTROPHE) return true;
         // An untagged Sally or Slope is a name or a slur, not the stem of sallied or sloped: not even in the fallback.
         if (pos.isEmpty()) return !capitalized;
-        if (!strict) return true;
+        // A name is no stem of a common word (seated is not Seat), not even in the fallback.
         if (pos.equals("proper_noun")) return false;
+        if (!strict) return true;
         return switch (kind) {
             case PLURAL -> pos.equals("noun") || pos.equals("verb") || pos.equals("numeral");
             case PAST, PROGRESSIVE, PARTICIPLE_ADVERB -> pos.equals("verb") || pos.equals("adjective");
