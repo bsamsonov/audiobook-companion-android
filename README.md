@@ -98,6 +98,29 @@ Version 0.11, an early version tried by its author on one phone: Samsung Galaxy 
 - Android asks for permission to capture on every start.
 - Translation is English → Russian only. Whole sentences open in Google Translate, if it is installed.
 
+## Will it run on my phone?
+
+- **Android 14 (API 34) or newer.** The APK will not install on Android 13 and older. Target SDK is 35 (Android 15). A build check
+  (`app/build.sh api34`, run in CI) keeps the code within the Android 14 APIs.
+- **Tested on one real phone:** Samsung Galaxy S23 with Android 16. Other phones and Android versions have not been tried.
+- **Speech recognition needs an offline model.** The app uses the recognizer built into Android, which on most phones is
+  Speech Services by Google, and the model for the language of the book has to be downloaded to the phone beforehand
+  (English (US) by default). Without it there is no text. If your phone uses another recognition service, it may not work.
+- **Any CPU:** the app is pure Java with no native libraries, so arm64, armv7 and x86 devices are all fine.
+- **Phones first:** the layout is tuned for phone screens in portrait. Tablets and foldables have not been tried.
+- **No `INTERNET` permission and no "all files" access.** Recognition and translation work offline; the optional
+  "Translator" button hands the sentence (or a selected phrase) to Google Translate, or opens its website if the app is not installed.
+  The Anki button needs [AnkiDroid](https://github.com/ankidroid/Anki-Android).
+- **What it asks for:** the microphone permission (Android requires it for the recognizer), the consent to capture sound of other apps
+  (asked on every start), notifications (for the foreground service), and access to AnkiDroid's database when you first save a
+  word. It can also be given notification access, only to read the title of the book that is playing; it reads nothing else.
+  Read Along reads the one folder you choose.
+- **Installing an APK by hand:** Android asks to allow installs from the app that opens the file, and Play Protect may warn about an
+  unknown developer. On recent Samsung phones (One UI 6.1.1 and newer) Auto Blocker is on by default and blocks such installs
+  until it is turned off in Settings → Security and privacy.
+- **The APK is a debug build,** signed with a key generated on the machine that built it. An APK built elsewhere has a different
+  key, and one cannot update the other in place: uninstall first, which also clears the app's settings and saved positions.
+
 ## Build
 
 No Gradle: `app/build.sh` calls the SDK tools directly. Needs JDK 17+, Python 3, `curl`, `zip` and the Android SDK with
