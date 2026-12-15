@@ -89,7 +89,7 @@ Mistakes fall mostly on names and rare words, and those are often the ones you w
 
 ## Status and limits
 
-Version 0.11, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
+Version 0.12, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
 
 - Capture goes on with the **screen locked**: checked on this phone, over three minutes of reading with the screen off, no gaps in the text. Battery use is not measured.
 - After a pause the player rewinds a little. The repeated words are removed from the text, but now and then a sentence or two appears twice.
