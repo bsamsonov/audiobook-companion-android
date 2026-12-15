@@ -41,6 +41,7 @@
         <activity
             android:name=".ReadAlongActivity"
             android:label="@string/read_along"
+            android:icon="@mipmap/readalong"
             android:exported="true"
             android:launchMode="singleTask"
             android:taskAffinity="com.bvs.audiobookcompanion.readalong"
