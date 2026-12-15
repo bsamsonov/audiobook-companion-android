@@ -85,6 +85,9 @@ public class MainActivity extends Activity {
     /** The word of the open card and its row. Rows are only added at the end while the card is open. */
     private Words marked;
     private int markedRow = -1;
+    /** What the open card shows, for a second tap on it. */
+    private Words shown;
+    private int shownRow = -1;
     /** Where that row goes when the card takes its half of the screen. */
     private int markedTop = KEEP;
     private boolean night;
@@ -461,9 +464,10 @@ public class MainActivity extends Activity {
             return;
         }
         int position = hit.phrase == null ? feed.getCount() : feed.phrases.indexOf(hit.phrase);
-        // The same word once more: as Continue, the card closes and the book goes on.
-        if (card.isOpen() && marked != null && markedRow == position
-                && marked.start == hit.words.start && marked.end == hit.words.end) {
+        // The same word once more: as Continue, the card closes and the book goes on. Compared with the word of the card,
+        // not with the mark: a selection marks its phrase before it opens.
+        if (card.isOpen() && shown != null && shownRow == position
+                && shown.start == hit.words.start && shown.end == hit.words.end) {
             card.close();
             return;
         }
@@ -476,6 +480,8 @@ public class MainActivity extends Activity {
         followPlayer();
         mark(hit.words, position);
         book.setVisibility(View.INVISIBLE);
+        shown = hit.words;
+        shownRow = position;
         card.open(hit.words, hit.phrase == null ? CaptureService.source : hit.phrase.source);
     }
 
