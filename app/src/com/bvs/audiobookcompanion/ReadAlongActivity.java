@@ -3,6 +3,7 @@ package com.bvs.audiobookcompanion;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -34,6 +35,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsetsController;
 import android.widget.AbsListView;
+import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -347,6 +349,7 @@ public class ReadAlongActivity extends Activity {
     @Override protected void onDestroy() {
         destroyed = true;
         if (speedDialog != null) speedDialog.dismiss();   // a speed being tried goes back, the window does not leak
+        closeContents();
         player.setSkipper(null);
         super.onDestroy();
     }
@@ -374,6 +377,7 @@ public class ReadAlongActivity extends Activity {
             Log.w(TAG, "persistable permission", e);
         }
         closeCardForGood();
+        closeContents();
         player.stop();
         kept = null;
         prefs.edit().putString(PREF_TREE, tree.toString()).apply();
@@ -403,6 +407,7 @@ public class ReadAlongActivity extends Activity {
                     heardBlock = -1;
                     underlined = null;
                     closeCardForGood();
+                    closeContents();
                     player.unload();
                     title.setText("");
                     tape.notifyDataSetChanged();
@@ -552,6 +557,7 @@ public class ReadAlongActivity extends Activity {
 
     private void show(Loaded l) {
         closeCardForGood();
+        closeContents();
         loaded = l;
         title.setText(l.title);
         showStatus(l.note);
@@ -584,14 +590,69 @@ public class ReadAlongActivity extends Activity {
     // ---------------------------------------------------------------- menu
 
     private void showMenu() {
-        String[] items = {getString(R.string.speed_value, speedText(player.speed())), getString(R.string.font_size),
-                getString(R.string.change_book), getString(R.string.settings)};
-        new AlertDialog.Builder(this).setItems(items, (d, which) -> {
-            if (which == 0) chooseSpeed();
-            else if (which == 1) chooseFont();
-            else if (which == 2) chooseBook();
+        String[] items = {getString(R.string.contents), getString(R.string.speed_value, speedText(player.speed())),
+                getString(R.string.font_size), getString(R.string.change_book), getString(R.string.settings)};
+        boolean contents = loaded != null && loaded.book != null && !loaded.book.toc.isEmpty();
+        // The list of setItems() cannot grey one item out
+        ArrayAdapter<String> rows = new ArrayAdapter<>(this, android.R.layout.select_dialog_item, android.R.id.text1, items) {
+            @Override public boolean areAllItemsEnabled() { return false; }
+            @Override public boolean isEnabled(int i) { return i > 0 || contents; }
+
+            @Override public View getView(int i, View old, ViewGroup parent) {
+                View row = super.getView(i, old, parent);
+                row.setAlpha(isEnabled(i) ? 1f : 0.4f);
+                return row;
+            }
+        };
+        new AlertDialog.Builder(this).setAdapter(rows, (d, which) -> {
+            if (which == 0) showContents();
+            else if (which == 1) chooseSpeed();
+            else if (which == 2) chooseFont();
+            else if (which == 3) chooseBook();
             else startActivity(new Intent(this, SettingsActivity.class));
         }).show();
+    }
+
+    // ---------------------------------------------------------------- contents
+
+    private Dialog contentsDialog;
+
+    private void showContents() {
+        Loaded l = loaded;
+        if (l == null || l.book == null || l.book.toc.isEmpty()) return;
+        closeContents();
+        int block = heardBlock >= 0 ? heardBlock : list.getFirstVisiblePosition();
+        contentsDialog = TocDialog.show(this, l.book.toc, block,
+                chapter -> Chapters.startClock(l.map, l.book.toc, chapter),
+                chapter -> {
+                    if (loaded != l) return;
+                    if (!card.isOpen()) {
+                        goToChapter(chapter);
+                        return;
+                    }
+                    autoScroll = false;   // or the new size would scroll after the voice over the place of the jump
+                    card.close();
+                    list.post(() -> {   // after the text has got its full height back: a new size forgets the place set
+                        if (loaded == l) goToChapter(chapter);
+                    });
+                });
+        contentsDialog.setOnDismissListener(d -> { if (contentsDialog == d) contentsDialog = null; });
+    }
+
+    private void closeContents() {
+        if (contentsDialog != null) contentsDialog.dismiss();
+        contentsDialog = null;
+    }
+
+    /** The heading goes to the top; the player, playing or paused, to the start of the chapter if the audio has it. */
+    private void goToChapter(TocEntry chapter) {
+        long[] at = loaded.map == null ? null : Chapters.timeOf(loaded.map, loaded.book.toc, chapter);
+        list.smoothScrollBy(0, 0);   // a scroll still going on would carry the text past the heading
+        if (at != null) seekTo(at, false);
+        else setAutoScroll(false);   // not read aloud: the voice must not pull the text back
+        list.setSelectionFromTop(chapter.block, 0);
+        // Moves the text only if the voice starts far below the heading
+        if (at != null) list.post(() -> follow(false));
     }
 
     /** A slider with a sample line; the book itself is redrawn when the dialog closes, so the place is not lost while dragging. */
@@ -837,12 +898,18 @@ public class ReadAlongActivity extends Activity {
         if (!cut && sentences.start(s).block < block && s + 1 < sentences.size()) s++;
         long[] t = loaded.map.timeOf(sentences.start(s));
         if (t == null) return;
-        player.seek((int) t[0], t[1]);
-        if (!player.wanted()) player.play();
-        setAutoScroll(true);
-        tick();
-        updateControls();
+        seekTo(t, true);
         follow(true);
+    }
+
+    /** The player goes to {file, ms} and the text follows the voice again; where to scroll it now is the caller's business. */
+    private void seekTo(long[] at, boolean play) {
+        player.seek((int) at[0], at[1]);
+        if (play && !player.wanted()) player.play();
+        autoScroll = false;   // the tick finds the new sentence without scrolling to it
+        tick();
+        setAutoScroll(true);
+        updateControls();
     }
 
     private void setAutoScroll(boolean on) {

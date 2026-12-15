@@ -72,4 +72,7 @@
     <string name="font_size">Размер шрифта</string>
     <string name="font_size_value">Размер шрифта: %d</string>
     <string name="change_book">Выбрать другую книгу</string>
+    <string name="contents">Оглавление</string>
+    <string name="toc_expand">Раскрыть %1$s</string>
+    <string name="toc_collapse">Свернуть %1$s</string>
 </resources>

@@ -71,7 +71,7 @@ Scroll the text yourself and the highlight stops pulling it: "Back to current" r
 
 3. Keep `book.sync.tsv` in the book folder, or, if that folder is not yours to write in, push it to the app's own folder
    `adb push book.sync.tsv /sdcard/Android/data/com.bvs.audiobookcompanion/files/sync/<folder name>.sync.tsv`.
-4. In the app choose the folder. Without a map the text and the audio simply go on separately, and the previous/next buttons jump 15 seconds back and forward. Speed and another book are in the gear.
+4. In the app choose the folder. Without a map the text and the audio simply go on separately, and the previous/next buttons jump 15 seconds back and forward. Speed and another book are in the gear. So is the table of contents: each chapter shows when it starts, and a tap goes there, playing or paused as before; a chapter the audio does not have only scrolls the text.
 
 ## Recognition quality
 

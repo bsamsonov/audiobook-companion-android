@@ -75,4 +75,7 @@
     <string name="font_size_value">Font size: %d</string>
     <string name="font_sample">The room was lit by one lamp, and Holmes sat with his chin upon his hands.</string>
     <string name="change_book">Choose another book</string>
+    <string name="contents">Contents</string>
+    <string name="toc_expand">Expand %1$s</string>
+    <string name="toc_collapse">Collapse %1$s</string>
 </resources>
