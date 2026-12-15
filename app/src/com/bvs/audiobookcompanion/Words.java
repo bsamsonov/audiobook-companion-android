@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** What was tapped in a line of the feed: the word, its sentence, the expressions it may be a part of. */
+/** What was tapped in the text: the word, its sentence, the expressions it may be a part of. */
 final class Words {
     /** A dot after these does not end a sentence. */
     private static final Pattern ABBREVIATION = Pattern.compile("(?:.*\\W)?(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Prof)\\.\\s*", Pattern.DOTALL);
@@ -25,6 +25,12 @@ final class Words {
         while (inWord(text, b)) b++;
         return new Words(text, a, b);
     }
+
+    /** A run of words the reader has selected; {@code start} and {@code end} are edges of words. */
+    static Words range(String text, int start, int end) { return new Words(text, start, end); }
+
+    /** More than one word: a selection, not a tap. */
+    boolean isPhrase() { return at(text, start).end < end; }
 
     /** The first word that ends after {@code from}: a word broken by the line may begin before it. */
     static Words next(String text, int from) {
@@ -52,8 +58,8 @@ final class Words {
         int b = text.length();
         for (int i = it.next(); i != BreakIterator.DONE; i = it.next()) {
             if (i < text.length() && ABBREVIATION.matcher(text.substring(a, i)).matches()) continue;
-            if (i > start) { b = i; break; }
-            a = i;
+            if (i >= end) { b = i; break; }
+            if (i <= start) a = i;
         }
         while (a < start && Character.isWhitespace(text.charAt(a))) a++;
         while (b > end && Character.isWhitespace(text.charAt(b - 1))) b--;
@@ -61,10 +67,12 @@ final class Words {
     }
 
     /**
-     * Two and three words in a row with the tapped one among them, the longer first; the first word also in its
+     * A selected phrase is the only expression: itself, then with the base forms of its first word.
+     * For a single word: two and three words in a row with the tapped one among them, the longer first; the first word also in its
      * base forms: "gave up" gives "give up". Words with a punctuation mark between them don't make an expression.
      */
     List<String> expressions() {
+        if (isPhrase()) return phrase();
         List<String> line = new ArrayList<>();
         int tapped = 0;
         for (int i = start; ; tapped++) {                // up to two words before
@@ -93,6 +101,19 @@ final class Words {
                 for (String first : Lemmatizer.candidates(line.get(from))) {
                     if (!out.contains(first + rest)) out.add(first + rest);
                 }
+            }
+        }
+        return out;
+    }
+
+    private List<String> phrase() {
+        String phrase = word().replaceAll("[\\s\\h]+", " ").toLowerCase(Locale.ROOT);
+        List<String> out = new ArrayList<>(List.of(phrase));
+        int space = phrase.indexOf(' ');
+        if (space > 0 && inWord(phrase, space - 1)) {    // not "mr. jones"
+            for (String first : Lemmatizer.candidates(phrase.substring(0, space))) {
+                String base = first + phrase.substring(space);
+                if (!out.contains(base)) out.add(base);
             }
         }
         return out;

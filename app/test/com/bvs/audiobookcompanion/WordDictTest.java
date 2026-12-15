@@ -96,6 +96,7 @@ final class WordDictTest {
                 check("turkey senses", turkey.get(1).senses.stream().map(s -> s.gloss).toList(),
                         List.of("bird", "meat"));
             }
+            checkInflections(tsv);
             Files.writeString(tsv, "one\tone\t\t\tодин");
             {
                 WordDict dict = new WordDict(tsv.toFile());
@@ -113,6 +114,172 @@ final class WordDictTest {
         }
         if (failures == 0) System.out.println("WordDictTest: OK");
         else System.exit(1);
+    }
+
+    private static void checkInflections(Path tsv) throws IOException {
+        Files.writeString(tsv, """
+                accountable	accountable	adjective		ответственный
+                aft	aft	adverb		на корме
+                after	after	preposition		после
+                afterwards	afterwards	adverb		потом
+                animal	animal	noun		животное
+                animal	Animal	proper_noun		Энимал
+                animal	animal	adjective		животный
+                appetizing	appetizing	adjective		аппетитный
+                awe	awe	verb		восхищать
+                bet	bet	verb		держать пари
+                better	better	adjective		лучше
+                box	box	verb		боксировать
+                boxer	boxer	noun		боксёр
+                civilization	civilization	noun		цивилизация
+                clove	clove	noun		гвоздика
+                clover	clover	noun		клевер
+                daisy	daisy	noun		маргаритка
+                daisy	Daisy	proper_noun		Дейзи
+                demeanor	demeanor	noun		манеры
+                dye	dye	verb		красить
+                elizabeth	Elizabeth	proper_noun		Елизавета
+                eve	Eve	proper_noun		Ева
+                eve	eve	noun		канун
+                even	even	verb		выравнивать
+                evening	evening	noun		вечер
+                ever	ever	adverb		когда-либо
+                eye	eye	verb		разглядывать
+                fast	fast	adverb		быстро
+                fast	fast	verb		поститься
+                fin	fin	noun		плавник
+                final	final	adjective		конечный
+                finally	finally	adverb		наконец
+                fisherman	fisherman	verb		ловить рыбу
+                forward	forward	adjective		передний
+                forward	forward	adverb		вперёд
+                forward	forward	noun		нападающий
+                forward	forward	verb		пересылать
+                gentleman	gentleman	noun		джентльмен
+                go	go	verb		идти
+                going	going	noun		уход
+                good	good	adjective		хороший
+                inquiry	inquiry	noun		запрос
+                lat	lat	noun		лат
+                late	late	adjective		поздний
+                later	later	adverb		позже
+                lead	lead	noun	chemical element	свинец
+                lead	lead	noun	to cover, fill, or affect with lead	свинцевать
+                lead	lead	noun		вести, водить
+                miserable	miserable	adjective		жалкий
+                morn	morn			утро
+                morning	morning	noun		утро
+                oman	Oman	proper_noun		Оман
+                omen	omen	noun		знамение
+                on	on	adjective		включённый
+                only	only	adverb		только
+                organise	organise	verb		устраивать
+                organize	organize	verb		организовывать
+                organize	organize	noun		устройство
+                outward	outward	adjective	outer	внешний
+                outward	outward	adverb	toward the outside	наружу
+                owe	owe	verb		быть должным
+                owed	owed	adjective		причитающийся
+                parlor	parlor	noun		гостиная
+                parlor	parlor	adjective		салонный
+                parlour	parlour	noun		гостиная
+                rise	rise	verb		подниматься
+                rize	Rize	proper_noun		Ризе
+                sally	Sally			Салли
+                sally	sally	verb		совершать вылазку
+                say	say	verb		сказать
+                seat	seat	noun		сиденье
+                sensible	sensible	adjective		разумный
+                slope	slope	noun		склон
+                slope	Slope			слур
+                sum	sum	verb		складывать
+                summer	summer	noun		лето
+                surprising	surprising	adjective		удивительный
+                tailor	tailor	verb		шить
+                to	to			к
+                toe	toe	noun		палец ноги
+                tolerable	tolerable	adjective		сносный
+                ufo	UFO			НЛО
+                us	us	pronoun		нас
+                us	US	proper_noun		США
+                use	use	noun		польза
+                use	use	verb		использовать
+                used	used	adjective		использованный
+                vest	vest			жилет
+                well	well	adverb		хорошо
+                will	Will	proper_noun		Уилл
+                will	will	verb		будет
+                work	work	noun	labour	работа
+                work	work	noun	intransitive: to do a specific task	работать
+                workman	workman	noun		рабочий
+                """);
+        WordDict dict = new WordDict(tsv.toFile());
+        expect(dict, "after", "after");
+        expect(dict, "only", "only");
+        expect(dict, "ever", "ever");
+        expect(dict, "summer", "summer");
+        expect(dict, "used", "used", "use");
+        expect(dict, "boxer", "boxer");
+        expect(dict, "clover", "clover");
+        expect(dict, "better", "better", "good", "well");
+        expect(dict, "later", "later", "late");
+        expect(dict, "finally", "finally", "final");
+        expect(dict, "morning", "morning");
+        expect(dict, "evening", "evening");
+        expect(dict, "oman", "Oman");
+        expect(dict, "omen", "omen");
+        expect(dict, "rise", "rise");
+        expect(dict, "going", "go", "going");
+        expect(dict, "animals", "animal");
+        partsOfSpeech(dict, "animals", "noun");
+        partsOfSpeech(dict, "faster", "adverb");
+        partsOfSpeech(dict, "vests", "");
+        expect(dict, "said", "say");
+        expect(dict, "owed", "owed", "owe");
+        expect(dict, "eyed", "eye");
+        expect(dict, "awed", "awe");
+        expect(dict, "dyed", "dye");
+        expect(dict, "toed", "toe");
+        expect(dict, "gentlemen", "gentleman");
+        expect(dict, "workmen's", "workman");
+        // No sense of a compatible part of speech and nothing else found: the stem as before, better than no card.
+        expect(dict, "fishermen", "fisherman");
+        expect(dict, "tolerably", "tolerable");
+        expect(dict, "miserably", "miserable");
+        expect(dict, "sensibly", "sensible");
+        expect(dict, "unaccountably", "unaccountably");
+        first(dict, "unaccountably", "не: ответственный");
+        expect(dict, "surprisingly", "surprising");
+        expect(dict, "organise", "organise", "organize");
+        partsOfSpeech(dict, "organise", "verb", "verb");
+        expect(dict, "organised", "organise", "organize");
+        expect(dict, "organising", "organise", "organize");
+        expect(dict, "organises", "organise", "organize");
+        expect(dict, "appetising", "appetizing");
+        expect(dict, "civilisation", "civilization");
+        expect(dict, "parlour", "parlour", "parlor");
+        expect(dict, "demeanour", "demeanor");
+        expect(dict, "tailour", "tailor");
+        expect(dict, "seated", "seat");
+        expect(dict, "elizabeth's", "Elizabeth");
+        expect(dict, "won't", "will");          // a contraction is not a possessive: no name Will
+        expect(dict, "sallied", "sally");       // an untagged capitalized Sally is a name, not the stem
+        expect(dict, "sloped", "slope");         // not even in the fallback
+        expect(dict, "daisy'll", "daisy", "Daisy");
+        partsOfSpeech(dict, "outwards", "adverb");
+        partsOfSpeech(dict, "forwards", "adverb", "noun", "verb");
+        expect(dict, "ufos", "UFO");             // the last resort: an untagged capitalized stem
+        first(dict, "led", "вести, водить");
+        expect(dict, "afterward", "afterwards");
+        expect(dict, "enquiry", "inquiry");
+        expect(dict, "enquiries", "inquiry");
+        partsOfSpeech(dict, "worked", "verb");
+        first(dict, "worked", "работать");
+    }
+
+    private static void partsOfSpeech(WordDict dict, String word, String... expected) throws IOException {
+        check(word + " parts of speech", dict.lookup(word).stream().flatMap(e -> e.senses.stream()).map(s -> s.pos).toList(),
+                List.of(expected));
     }
 
     private static void expect(WordDict dict, String word, String... headwords) throws IOException {

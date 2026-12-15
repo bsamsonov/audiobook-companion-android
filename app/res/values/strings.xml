@@ -38,6 +38,9 @@
     <string name="no_translation">no translation</string>
     <string name="not_saved">Not saved: %s</string>
     <string name="no_translator">Google Translate is not installed</string>
+    <string name="settings_transfer_result">Added %1$d, already in Anki %2$d, skipped %3$d</string>
+    <string name="settings_transfer_stopped">Stopped: AnkiDroid did not accept a word. Added %1$d, already in Anki %2$d, skipped %3$d</string>
+    <string name="settings_transfer_failed">Could not transfer saved words to Anki.</string>
     <string name="stopped">Stopped: %s</string>
     <string name="stopped_by_system">Stopped by the system</string>
 </resources>

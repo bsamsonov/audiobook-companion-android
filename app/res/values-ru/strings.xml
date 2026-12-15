@@ -36,6 +36,9 @@
     <string name="no_translation">нет перевода</string>
     <string name="not_saved">Не сохранено: %s</string>
     <string name="no_translator">Google Переводчик не установлен</string>
+    <string name="settings_transfer_result">Добавлено %1$d, уже были %2$d, пропущено %3$d</string>
+    <string name="settings_transfer_stopped">Перенос прерван: AnkiDroid не принял слово. Добавлено %1$d, уже были %2$d, пропущено %3$d</string>
+    <string name="settings_transfer_failed">Не удалось перенести сохранённые слова в Anki.</string>
     <string name="stopped">Остановлено: %s</string>
     <string name="stopped_by_system">Остановлено системой</string>
 </resources>

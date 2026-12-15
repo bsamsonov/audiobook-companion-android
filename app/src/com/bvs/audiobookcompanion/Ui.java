@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -17,6 +18,18 @@ final class Ui {
     private Ui() {}
 
     static int dp(Context c, int n) { return (int) (n * c.getResources().getDisplayMetrics().density); }
+
+    /** A thin rounded scroll thumb in the text colour, a third opaque, with no track. */
+    static void scrollbar(View view, int textColor) {
+        Context c = view.getContext();
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setColor((textColor & 0x00FFFFFF) | 0x55000000);
+        thumb.setCornerRadius(dp(c, 2));
+        view.setVerticalScrollbarThumbDrawable(new InsetDrawable(thumb, dp(c, 1), 0, dp(c, 2), 0));
+        view.setVerticalScrollbarTrackDrawable(null);
+        view.setScrollBarSize(dp(c, 6));
+        view.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+    }
 
     static GradientDrawable rounded(Context c, int color, int radiusDp) {
         GradientDrawable d = new GradientDrawable();

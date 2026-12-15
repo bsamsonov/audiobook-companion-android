@@ -77,6 +77,9 @@ final class WordCard extends LinearLayout {
     /** Chosen senses and the headword they belong to. */
     private final List<WordDict.Sense> chosen = new ArrayList<>();
     private WordDict.Entry entry;
+    private boolean ankiAvailable, fileOnly;
+    /** A selected phrase the dictionary does not have: only the translator can handle it. */
+    private boolean unknownPhrase;
     private final Map<WordDict.Sense, View> rows = new LinkedHashMap<>();
 
     WordCard(Activity activity, Runnable onClosed) {
@@ -106,6 +109,7 @@ final class WordCard extends LinearLayout {
         senses.setOrientation(VERTICAL);
         scroll = new ScrollView(activity);
         scroll.setScrollbarFadingEnabled(false);   // there is more below
+        Ui.scrollbar(scroll, activity.getColor(R.color.text));
         scroll.setPadding(0, 0, dp(12), 0);
         scroll.addView(senses);
         addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -125,6 +129,11 @@ final class WordCard extends LinearLayout {
 
     boolean isOpen() { return getVisibility() == VISIBLE; }
 
+    void setAnkiAvailable(boolean available) {
+        ankiAvailable = available;
+        add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
+    }
+
     void close() {
         if (!isOpen()) return;
         words = null;
@@ -139,12 +148,14 @@ final class WordCard extends LinearLayout {
         chosen.clear();
         rows.clear();
         entry = null;
+        unknownPhrase = false;
+        fileOnly = false;
         senses.removeAllViews();
         scroll.scrollTo(0, 0);
         int[] s = w.sentence();
         sentence = w.text.substring(s[0], s[1]);
         message(activity.getString(R.string.dict_loading));
-        add.setText(R.string.to_anki);
+        add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
         add.setEnabled(false);
         setVisibility(VISIBLE);
         buttons.setVisibility(VISIBLE);
@@ -169,7 +180,10 @@ final class WordCard extends LinearLayout {
 
     /** The word and what has become of it, in one line while it fits. */
     private void message(String message) {
-        SpannableStringBuilder t = new SpannableStringBuilder(words.word());
+        String word = words.word();
+        // A long selection must not push the message and the senses off the card.
+        if (word.length() > 90) word = word.substring(0, 89) + "…";
+        SpannableStringBuilder t = new SpannableStringBuilder(word);
         int end = t.length();
         t.setSpan(new StyleSpan(Typeface.BOLD), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.accent)), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -217,9 +231,10 @@ final class WordCard extends LinearLayout {
         }
         if (!found.isEmpty() && !found.get(0).senses.isEmpty()) toggle(found.get(0), found.get(0).senses.get(0));
         message(error != null ? error : found.isEmpty() ? activity.getString(R.string.not_in_dict) : "");
-        // A word without a translation can still be kept in the file.
-        add.setText(found.isEmpty() ? R.string.to_file : R.string.to_anki);
-        add.setEnabled(true);
+        unknownPhrase = words.isPhrase() && found.isEmpty();
+        fileOnly = found.isEmpty() && !unknownPhrase;
+        add.setText(WordActions.saveLabel(ankiAvailable, fileOnly));
+        add.setEnabled(!unknownPhrase);
     }
 
     /** Senses of one headword can be combined; one of another headword starts over. */
@@ -237,9 +252,7 @@ final class WordCard extends LinearLayout {
 
     private void add() {
         if (words == null) return;
-        if (entry != null && activity.checkSelfPermission(AnkiDroid.PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                && activity.getPackageManager().resolveContentProvider("com.ichi2.anki.flashcards", 0) != null
-                && !asked) {
+        if (entry != null && ankiAvailable && !AnkiDroid.hasPermission(activity) && !asked) {
             asked = true;
             activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
             return;   // goes on in onPermission()
@@ -254,21 +267,23 @@ final class WordCard extends LinearLayout {
 
     private void save() {
         Words w = words;
+        if (unknownPhrase) return;
         List<String> translations = new ArrayList<>();
         for (WordDict.Sense s : chosen) translations.add(s.translations);
         Card card = new Card(entry == null ? w.word() : entry.headword, "", String.join("; ", translations),
                 sentence, source);
         Context app = activity.getApplicationContext();
         String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_DECK, DEFAULT_DECK);
+        boolean available = ankiAvailable;
         add.setEnabled(false);
         message(activity.getString(R.string.adding));
         WORKER.execute(() -> {
-            String result = save(app, card, deck);
+            String result = save(app, card, deck, available);
             main.post(() -> { if (words == w) message(result); });
         });
     }
 
-    private static String save(Context c, Card card, String deck) {
+    private static String save(Context c, Card card, String deck, boolean ankiAvailable) {
         File file = new File(c.getExternalFilesDir(null), "words.tsv");
         try {
             new WordsTsv(file).add(card, LocalDate.now());
@@ -278,6 +293,7 @@ final class WordCard extends LinearLayout {
         }
         String copy = export(c, file);
         if (card.translation.isEmpty()) return onlyFile(c, copy, R.string.no_translation);
+        if (!ankiAvailable) return onlyFile(c, copy, R.string.no_ankidroid);
         switch (new AnkiDroid(c, deck).add(card)) {
             case ADDED: return c.getString(R.string.added, deck);
             case DUPLICATE: return c.getString(R.string.duplicate);
@@ -384,15 +400,26 @@ final class WordCard extends LinearLayout {
         return found;
     }
 
-    /** The whole sentence in Google Translate, for what the dictionary can't tell. */
+    /** The whole sentence or the selected phrase in Google Translate. */
     private void translate() {
+        String text = words.isPhrase() ? words.word() : sentence;
         try {
             activity.startActivity(new Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain").setPackage(TRANSLATOR)
-                    .putExtra(Intent.EXTRA_PROCESS_TEXT, sentence)
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
                     .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true));
         } catch (ActivityNotFoundException e) {
-            message(activity.getString(R.string.no_translator));
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, translateUri(text)));
+            } catch (ActivityNotFoundException noBrowser) {
+                message(activity.getString(R.string.no_translator));
+            }
         }
+    }
+
+    static Uri translateUri(String text) {
+        return Uri.parse("https://translate.google.com/").buildUpon()
+                .appendQueryParameter("sl", "en").appendQueryParameter("tl", "ru")
+                .appendQueryParameter("text", text).appendQueryParameter("op", "translate").build();
     }
 
     // ---------------------------------------------------------------- dictionary

@@ -47,6 +47,14 @@ final class LemmatizerTest {
                 {"happier", "happy"}, {"happiest", "happy"}, {"bigger", "big"}, {"biggest", "big"},
                 {"nicest", "nice"}, {"faster", "fast"}, {"fastest", "fast"}, {"quickly", "quick"},
                 {"happily", "happy"}, {"basically", "basic"}, {"naturally", "natural"},
+                {"owed", "owe"}, {"eyed", "eye"}, {"awed", "awe"}, {"dyed", "dye"}, {"toed", "toe"},
+                {"gentlemen", "gentleman"}, {"workmen", "workman"}, {"workmen's", "workmen", "workman"},
+                {"tolerably", "tolerable"}, {"miserably", "miserable"}, {"sensibly", "sensible"},
+                {"unaccountably", "unaccountable"}, {"surprisingly", "surprising"},
+                {"organise", "organize"}, {"organises", "organise", "organize"},
+                {"organised", "organise", "organize", "organized"}, {"organising", "organise", "organize", "organizing"},
+                {"civilisation", "civilization"}, {"parlour", "parlor"}, {"demeanour", "demeanor"},
+                {"afterward", "afterwards"}, {"enquiry", "inquiry"}, {"enquiries", "enquiry", "inquiry"},
                 {"didn't", "did", "do"}, {"can't", "can"}, {"won't", "will"}, {"shan't", "shall"},
                 {"he'd", "he"}, {"they're", "they"}, {"i've", "i"}, {"i'll", "i"},
                 {"dog's", "dog"}, {"dogs'", "dogs", "dog"}, {"children's", "children", "child"},
@@ -71,6 +79,22 @@ final class LemmatizerTest {
         exact("[DOGS’!]", "dogs'", "dogs", "dog");
         exact("…?!");
         exact("unheard", "unheard");   // not "heard": the negation would be lost
+        exact("after", "after", "afte");
+        exact("only", "only");
+        exact("omen", "omen");
+        exact("rise", "rise");
+        exact("toed", "toed", "toe");
+        kind("dog's", "dog", Lemmatizer.Kind.APOSTROPHE);
+        kind("children's", "child", Lemmatizer.Kind.IRREGULAR);
+        kind("hopping", "hop", Lemmatizer.Kind.PROGRESSIVE);
+        kind("walked", "walk", Lemmatizer.Kind.PAST);
+        kind("nicer", "nice", Lemmatizer.Kind.COMPARATIVE);
+        kind("nicest", "nice", Lemmatizer.Kind.SUPERLATIVE);
+        kind("classes", "class", Lemmatizer.Kind.PLURAL);
+        kind("gently", "gentle", Lemmatizer.Kind.IRREGULAR);
+        kind("tolerably", "tolerable", Lemmatizer.Kind.ADVERB);
+        kind("surprisingly", "surprising", Lemmatizer.Kind.PARTICIPLE_ADVERB);
+        kind("organise", "organize", Lemmatizer.Kind.VERB_SPELLING);
         if (failures == 0) System.out.println("LemmatizerTest: OK");
         else System.exit(1);
     }
@@ -78,5 +102,10 @@ final class LemmatizerTest {
     private static void exact(String word, String... expected) {
         List<String> forms = Lemmatizer.candidates(word);
         check(forms.equals(List.of(expected)), word, forms, List.of(expected).toString());
+    }
+
+    private static void kind(String word, String key, Lemmatizer.Kind kind) {
+        check(Lemmatizer.inflectionCandidates(word).contains(new Lemmatizer.Candidate(key, kind)),
+                word, Lemmatizer.candidates(word), key + " from " + kind);
     }
 }

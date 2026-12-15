@@ -51,17 +51,40 @@ final class AnkiDroid {
         this.deckName = deckName;
     }
 
+    @SuppressWarnings("deprecation")
+    static boolean isAvailable(Context context) {
+        return context.getPackageManager().resolveContentProvider(AUTHORITY, 0) != null;
+    }
+
+    static boolean hasPermission(Context context) {
+        return context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED;
+    }
+
     /** Blocking. Reports provider failures without logging note fields. */
     Result add(Card card) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                return addOnce(card);
+            } catch (RuntimeException e) {
+                if (attempt == 1) break;
+                try {
+                    Thread.sleep(1500);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        return Result.FAILED;
+    }
+
+    private Result addOnce(Card card) {
         synchronized (AnkiDroid.class) {
             String stage = "Checking provider access";
             try {
-                if (context.getPackageManager().resolveContentProvider(AUTHORITY,
-                        PackageManager.ComponentInfoFlags.of(0)) == null) return Result.NO_ANKIDROID;
-                if (context.checkSelfPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED) {
-                    return Result.NO_PERMISSION;
-                }
-                if (card == null || card.word == null || card.word.isBlank()) throw new Failure("Word is empty");
+                if (!isAvailable(context)) return Result.NO_ANKIDROID;
+                if (!hasPermission(context)) return Result.NO_PERMISSION;
+                if (card == null || card.word == null || Whitespace.isBlank(card.word)) throw new Failure("Word is empty");
 
                 ContentResolver resolver = context.getContentResolver();
                 stage = "Reading note type";
@@ -71,7 +94,7 @@ final class AnkiDroid {
                     stage = "Checking for duplicate notes";
                     if (isDuplicate(resolver, ContentUris.parseId(model), card.word)) return Result.DUPLICATE;
                 }
-                if (card.translation == null || card.translation.isBlank()) throw new Failure("Translation is empty");
+                if (card.translation == null || Whitespace.isBlank(card.translation)) throw new Failure("Translation is empty");
 
                 stage = "Preparing deck";
                 long deckId = findOrCreateDeck(resolver);
@@ -85,10 +108,11 @@ final class AnkiDroid {
                 return Result.ADDED;
             } catch (Failure e) {
                 Log.w(TAG, e.getMessage());
+                return Result.FAILED;
             } catch (RuntimeException e) {
                 Log.w(TAG, stage + ": " + e.getClass().getSimpleName());
+                throw e;
             }
-            return Result.FAILED;
         }
     }
 

@@ -42,8 +42,34 @@ public final class WordsTest {
         check("well-fed", Words.next("a well-fed cat", 7).word());
         check("null", String.valueOf(Words.next("a - ", 1)));
 
+        // A selection of several words.
+        Words gaveUp = range(s, "gave", "up");
+        check("gave up", gaveUp.word());
+        check("true", String.valueOf(gaveUp.isPhrase()));
+        check("false", String.valueOf(Words.at(s, 3).isPhrase()));
+        check("false", String.valueOf(range(s, "gave", "gave").isPhrase()));
+        check("false", String.valueOf(range(s, "well", "fed").isPhrase()));    // a hyphenated word is one word
+        check("gave up", gaveUp.expressions().get(0));
+        check("true", String.valueOf(gaveUp.expressions().contains("give up")));
+        check("false", String.valueOf(gaveUp.expressions().contains("gave")));
+        check("[mr. harlow]", range(s, "Mr", "Harlow").expressions().toString());
+        check("He gave up.", sentenceOf(gaveUp));
+        check("“Mr. Harlow didn’t look well-fed,” she said - again.", sentenceOf(range(s, "Mr", "didn’t")));
+        check("He gave up. “Mr. Harlow didn’t look well-fed,” she said - again.", sentenceOf(range(s, "up", "Mr")));
+        check("the farm", range("Mr. Jones, of The\u00a0Farm.", "The", "Farm").expressions().get(0));
+
         if (failures > 0) { System.out.println("WordsTest: " + failures + " FAILED"); System.exit(1); }
         System.out.println("WordsTest: OK");
+    }
+
+    /** From the start of the first occurrence of one word to the end of the first occurrence of the other. */
+    private static Words range(String s, String first, String last) {
+        return Words.range(s, s.indexOf(first), s.indexOf(last) + last.length());
+    }
+
+    private static String sentenceOf(Words w) {
+        int[] r = w.sentence();
+        return w.text.substring(r[0], r[1]);
     }
 
     private static String word(String s, int at) {

@@ -302,6 +302,11 @@ public class MainActivity extends Activity {
         list.post(this::show);   // the feed can be trimmed only after the layout
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        card.setAnkiAvailable(AnkiDroid.isAvailable(this));
+    }
+
     @Override protected void onStop() {
         getSystemService(AudioManager.class).unregisterAudioPlaybackCallback(playback);
         CaptureService.onChange = null;

@@ -2,7 +2,7 @@ package com.bvs.audiobookcompanion;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -10,6 +10,14 @@ import java.util.Set;
 
 final class Lemmatizer {
     private Lemmatizer() {}
+
+    enum Kind {
+        EXACT, APOSTROPHE, IRREGULAR, PLURAL, PAST, PROGRESSIVE, COMPARATIVE, SUPERLATIVE, ADVERB,
+        PARTICIPLE_ADVERB, NEGATED,
+        MAN_PLURAL, VERB_SPELLING, NOUN_SPELLING, ADVERB_SPELLING, FORWARDS, TOE_ADJECTIVE
+    }
+
+    record Candidate(String key, Kind kind) {}
 
     // Base form followed by its irregular forms. Some forms occur under several bases.
     // Verbs up to the first empty line, then nouns, then the rest.
@@ -364,6 +372,7 @@ final class Lemmatizer {
             many more most
             much more most
             old elder eldest
+            few fewest
             due duly
             gentle gently
             simple simply
@@ -376,7 +385,7 @@ final class Lemmatizer {
 
     /** The normalized word first, followed by possible dictionary forms. */
     static List<String> candidates(String word) {
-        return List.copyOf(inflections(normalize(word)));
+        return List.of(inflections(normalize(word)).toArray(new String[0]));
     }
 
     /** Whether the normalized word is a past or an -ing form of {@code base}: flew or flying for fly, not flies. */
@@ -411,24 +420,38 @@ final class Lemmatizer {
         return text.substring(start, end);
     }
 
-    static Set<String> withoutUn(String normalized) {
-        return normalized.startsWith("un") && normalized.length() > 3
-                ? inflections(normalized.substring(2)) : Set.of();
+    static Set<String> inflections(String word) {
+        return forms(word).keySet();
     }
 
-    static Set<String> inflections(String word) {
-        if (word.isEmpty()) return Set.of();
-        Set<String> forms = new LinkedHashSet<>();
-        forms.add(word);
+    static List<Candidate> inflectionCandidates(String word) {
+        List<Candidate> candidates = new ArrayList<>();
+        forms(word).forEach((key, kind) -> candidates.add(new Candidate(key, kind)));
+        return candidates;
+    }
+
+    private static Map<String, Kind> forms(String word) {
+        Map<String, Kind> forms = new LinkedHashMap<>();
+        if (word.isEmpty()) return forms;
+        forms.put(word, Kind.EXACT);
         String base = switch (word) {
             case "can't" -> "can";
             case "won't" -> "will";
             case "shan't" -> "shall";
             default -> stripApostropheSuffix(word);
         };
-        forms.add(base);
-        forms.addAll(IRREGULAR.getOrDefault(base, List.of()));
+        // A clitic keeps the word (elizabeth's, daisy'll); a negation is a verb: won't is will, not the name Will.
+        forms.putIfAbsent(base, word.endsWith("n't") ? Kind.IRREGULAR : Kind.APOSTROPHE);
+        for (String key : IRREGULAR.getOrDefault(base, List.of())) forms.putIfAbsent(key, Kind.IRREGULAR);
         addSuffixForms(base, forms);
+        // These common readings collide with otherwise compatible stems in WikDict.
+        switch (base) {
+            case "only" -> forms.remove("on");
+            case "after" -> forms.remove("aft");
+            case "morning" -> forms.remove("morn");
+            case "evening" -> forms.remove("even");
+        }
+        addVariantForms(base, forms);
         return forms;
     }
 
@@ -444,30 +467,37 @@ final class Lemmatizer {
         return word;
     }
 
-    private static void addSuffixForms(String word, Set<String> forms) {
+    private static void addSuffixForms(String word, Map<String, Kind> forms) {
         int length = word.length();
         if (length > 3 && word.endsWith("s")) {
-            if (word.endsWith("ies")) forms.add(strip(word, 3) + "y");
+            if (word.endsWith("ies")) forms.putIfAbsent(strip(word, 3) + "y", Kind.PLURAL);
             else if (word.endsWith("es")) {
                 String stem = strip(word, 2);
                 if ("osxz".indexOf(stem.charAt(stem.length() - 1)) >= 0
-                        || stem.endsWith("ch") || stem.endsWith("sh")) forms.add(stem);
-                if (stem.endsWith("zz")) forms.add(strip(stem, 1));
+                        || stem.endsWith("ch") || stem.endsWith("sh")) forms.putIfAbsent(stem, Kind.PLURAL);
+                if (stem.endsWith("zz")) forms.putIfAbsent(strip(stem, 1), Kind.PLURAL);
             }
-            forms.add(strip(word, 1));
+            forms.putIfAbsent(strip(word, 1), Kind.PLURAL);
         } else if (length > 3 && (word.endsWith("ed") || word.endsWith("er") || word.endsWith("est")
                 || word.endsWith("ing"))) {
-            String stem = strip(word, word.endsWith("est") || word.endsWith("ing") ? 3 : 2);
-            if (stem.endsWith("i") && stem.length() > 1) forms.add(strip(stem, 1) + "y");
-            addStems(stem, forms);
+            Kind kind = switch (word.substring(length - 2)) {
+                case "ed" -> Kind.PAST;
+                case "er" -> Kind.COMPARATIVE;
+                case "st" -> Kind.SUPERLATIVE;
+                default -> Kind.PROGRESSIVE;
+            };
+            String stem = strip(word, kind == Kind.SUPERLATIVE || kind == Kind.PROGRESSIVE ? 3 : 2);
+            if (stem.endsWith("i") && stem.length() > 1) forms.putIfAbsent(strip(stem, 1) + "y", kind);
+            addStems(stem, kind, forms);
         } else if (length > 3 && word.endsWith("ly")) {
-            if (word.endsWith("ily")) forms.add(strip(word, 3) + "y");
-            forms.add(strip(word, 2));
-            if (length > 5 && word.endsWith("ally")) forms.add(strip(word, 4));
+            if (word.endsWith("ily")) forms.putIfAbsent(strip(word, 3) + "y", Kind.ADVERB);
+            Kind kind = length > 6 && word.endsWith("ingly") ? Kind.PARTICIPLE_ADVERB : Kind.ADVERB;   // not singly
+            forms.putIfAbsent(strip(word, 2), kind);
+            if (length > 5 && word.endsWith("ally")) forms.putIfAbsent(strip(word, 4), Kind.ADVERB);
         }
     }
 
-    private static void addStems(String stem, Set<String> forms) {
+    private static void addStems(String stem, Kind kind, Map<String, Kind> forms) {
         int length = stem.length();
         if (length < 2) return;
         char last = stem.charAt(length - 1);
@@ -475,16 +505,61 @@ final class Lemmatizer {
         boolean doubled = last == previous && isConsonant(last);
         boolean silentE = isConsonant(last) && "wxy".indexOf(last) < 0 && isVowel(previous)
                 && (length == 2 || isConsonant(stem.charAt(length - 3)));
-        if (doubled && "lsz".indexOf(last) < 0) forms.add(strip(stem, 1));
-        if (silentE) forms.add(stem + "e");
-        if (length > 2 || isVowel(last) || isVowel(previous)) forms.add(stem);
-        if (doubled) forms.add(strip(stem, 1));
-        if (!silentE && !doubled && length > 2) forms.add(stem + "e");
+        if (doubled && "lsz".indexOf(last) < 0) forms.putIfAbsent(strip(stem, 1), kind);
+        if (silentE) forms.putIfAbsent(stem + "e", kind);
+        if (length > 2 || isVowel(last) || isVowel(previous)) forms.putIfAbsent(stem, kind);
+        if (doubled) forms.putIfAbsent(strip(stem, 1), kind);
+        // Forms such as owed and dyed keep e; words in -eed such as seed do not come from see.
+        boolean shortPast = kind == Kind.PAST && length == 2 && last != 'e'
+                && isAsciiLetter(last) && isAsciiLetter(previous);
+        if (!silentE && !doubled && (length > 2 || shortPast)) {
+            forms.putIfAbsent(stem + "e", kind);
+        }
+    }
+
+    private static void addVariantForms(String word, Map<String, Kind> forms) {
+        int length = word.length();
+        if (length > 4 && word.endsWith("men")) forms.putIfAbsent(strip(word, 3) + "man", Kind.MAN_PLURAL);
+        if (word.endsWith("ably") || word.endsWith("ibly")) forms.putIfAbsent(strip(word, 1) + "e", Kind.ADVERB);
+        if (length > 4 && word.endsWith("our")) forms.putIfAbsent(strip(word, 3) + "or", Kind.NOUN_SPELLING);
+        if (length > 5 && word.endsWith("ours")) forms.putIfAbsent(strip(word, 4) + "or", Kind.NOUN_SPELLING);
+        switch (word) {
+            case "afterward" -> forms.putIfAbsent("afterwards", Kind.ADVERB_SPELLING);
+            case "forwards" -> forms.put("forward", Kind.FORWARDS);   // also the plural and the verb of forward
+            case "anyways", "backwards", "downwards", "eastwards", "homewards", "inwards",
+                    "northwards", "onwards", "outwards", "southwards", "towards", "upwards", "westwards" ->
+                    forms.put(strip(word, 1), Kind.ADVERB_SPELLING);
+            case "enquiry", "enquiries" -> forms.putIfAbsent("inquiry", Kind.NOUN_SPELLING);
+            // The adjective describes having toes. WikDict has the noun toe, and no verb sense.
+            case "toed" -> {
+                forms.remove("to");
+                forms.put("toe", Kind.TOE_ADJECTIVE);
+            }
+        }
+        addIzeForms(word, forms);
+    }
+
+    private static void addIzeForms(String word, Map<String, Kind> forms) {
+        String singular = word.endsWith("s") ? strip(word, 1) : word;
+        if (singular.endsWith("isation")) {
+            forms.putIfAbsent(strip(singular, "isation".length()) + "ization", Kind.NOUN_SPELLING);
+            return;
+        }
+        String base = word;
+        if (word.endsWith("ises") || word.endsWith("ised")) base = strip(word, 1);
+        else if (word.endsWith("ising")) base = strip(word, 3) + "e";
+        if (base.length() < 5 || !base.endsWith("ise")) return;
+        String stem = strip(base, 3);
+        forms.putIfAbsent(stem + "ize", Kind.VERB_SPELLING);
+        if (word.endsWith("ised")) forms.putIfAbsent(stem + "ized", Kind.PAST);
+        if (word.endsWith("ising")) forms.putIfAbsent(stem + "izing", Kind.PROGRESSIVE);
     }
 
     private static boolean isVowel(char c) { return "aeiou".indexOf(c) >= 0; }
 
-    private static boolean isConsonant(char c) { return c >= 'a' && c <= 'z' && !isVowel(c); }
+    private static boolean isAsciiLetter(char c) { return c >= 'a' && c <= 'z'; }
+
+    private static boolean isConsonant(char c) { return isAsciiLetter(c) && !isVowel(c); }
 
     private static String strip(String value, int count) { return value.substring(0, value.length() - count); }
 
