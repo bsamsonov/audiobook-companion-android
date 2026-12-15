@@ -68,7 +68,8 @@ public class ReadAlongActivity extends Activity {
     private static final int DEFAULT_FONT_PX = 65, MIN_FONT_PX = 40, MAX_FONT_PX = 120;
     private static final int TICK_MS = 75;
     private static final int KEEP = Integer.MIN_VALUE;
-    private static final float[] SPEEDS = {0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
+    private static final float SPEED_MIN = 0.5f, SPEED_MAX = 2.5f, SPEED_STEP = 0.05f;
+    private static final int SPEED_STEPS = Math.round((SPEED_MAX - SPEED_MIN) / SPEED_STEP);
     /** In dp: how far from a word a tap still means it. */
     private static final int REACH_X = 40, REACH_Y = 8;
     /** Pressing Back within this time of the start of the sentence goes to the one before it. */
@@ -632,17 +633,60 @@ public class ReadAlongActivity extends Activity {
                 }).show();
     }
 
+    /**
+     * A slider with the speed in its label; the speed changes while the thumb moves, so it is heard at once. Cancel (and Back,
+     * and a tap outside) puts the old one back, OK keeps the new one. A paused book stays paused: the player applies the speed
+     * only to a playing one and starts with it later.
+     */
     private void chooseSpeed() {
-        String[] items = new String[SPEEDS.length];
-        int checked = 1;
-        for (int i = 0; i < items.length; i++) {
-            items[i] = speedText(SPEEDS[i]) + "×";
-            if (Math.abs(SPEEDS[i] - player.speed()) < 0.01f) checked = i;
-        }
-        new AlertDialog.Builder(this).setTitle(R.string.speed).setSingleChoiceItems(items, checked, (d, which) -> {
-            player.setSpeed(SPEEDS[which]);
-            d.dismiss();
-        }).show();
+        float old = player.speed();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(12), dp(20), dp(8));
+        TextView label = new TextView(this);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        SeekBar bar = new SeekBar(this);
+        bar.setMax(SPEED_STEPS);
+        bar.setProgress(speedStep(old));
+        bar.setMinimumHeight(dp(56));   // a thumb to hit while walking
+        bar.setContentDescription(getString(R.string.speed));
+        label.setText(getString(R.string.speed_value, speedText(speedOf(bar.getProgress()))));
+        box.addView(label);
+        box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int step, boolean fromUser) {
+                float s = speedOf(step);
+                label.setText(getString(R.string.speed_value, speedText(s)));
+                if (fromUser) player.setSpeed(s);
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar b) {}
+            @Override public void onStopTrackingTouch(SeekBar b) {}
+        });
+        boolean[] kept = {false};
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.speed).setView(box)
+                .setPositiveButton(android.R.string.ok, (d, w) -> {
+                    kept[0] = true;
+                    player.setSpeed(speedOf(bar.getProgress()));   // also snaps an old value that is not on the grid
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .setOnDismissListener(d -> { if (!kept[0]) player.setSpeed(old); })
+                .create();
+        dialog.setOnShowListener(d -> {
+            for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
+                Button b = dialog.getButton(which);
+                b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+                b.setMinHeight(dp(56));
+                b.setMinWidth(dp(110));
+            }
+        });
+        dialog.show();
+    }
+
+    private static float speedOf(int step) { return Math.round((SPEED_MIN + step * SPEED_STEP) * 100f) / 100f; }
+
+    private static int speedStep(float speed) {
+        return Math.max(0, Math.min(SPEED_STEPS, Math.round((speed - SPEED_MIN) / SPEED_STEP)));
     }
 
     private static String speedText(float s) {
