@@ -51,6 +51,14 @@ final class Words {
 
     String word() { return text.substring(start, end); }
 
+    static boolean isEnglish(String language) { return language.regionMatches(true, 0, "en", 0, 2); }
+
+    static boolean canTranslate(String language, String word) {
+        if (!language.isEmpty()) return isEnglish(language);
+        // Older transcripts have no language tag, so keep their script-based behavior.
+        return word.codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN);
+    }
+
     /** Start and end of the sentence, without spaces around. */
     int[] sentence() {
         BreakIterator it = BreakIterator.getSentenceInstance(Locale.US);

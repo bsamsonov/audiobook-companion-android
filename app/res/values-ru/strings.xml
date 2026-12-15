@@ -43,6 +43,8 @@
     <string name="settings">Настройки</string>
     <string name="back">Назад</string>
     <string name="settings_language">Язык книги</string>
+    <string name="settings_language_missing">не установлена</string>
+    <string name="language_missing">Модель %1$s не установлена на телефоне</string>
     <string name="settings_language_en">Нажми на слово, чтобы увидеть перевод.</string>
     <string name="settings_language_other">Только текст: для слов этого языка перевода нет.</string>
     <string name="settings_night">Ночной режим</string>

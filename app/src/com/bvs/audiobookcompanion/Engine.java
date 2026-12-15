@@ -30,6 +30,7 @@ final class Engine implements PhraseTracker.Sink {
     interface Listener {
         void onProgress(String text);
         void onPhrase(String text);
+        void onLanguageUnavailable(String language);
         /** The engine can't work at all (no model, no permission). */
         void onFatal(String reason);
     }
@@ -57,6 +58,7 @@ final class Engine implements PhraseTracker.Sink {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final PhraseTracker phrases = new PhraseTracker(this);
     private final OverlapFilter overlap = new OverlapFilter();
+    private final LanguageSwitch languageSwitch = new LanguageSwitch();
 
     private SpeechRecognizer recognizer;
     private Session session;
@@ -131,9 +133,18 @@ final class Engine implements PhraseTracker.Sink {
     /** Another language from the settings: the session ends as after a stall, the next one listens in the new language. */
     void setLanguage(String language) {
         if (!running || language.equals(this.language)) return;
-        this.language = language;
-        log.add("language", "language", language);
         endSession(100);
+        languageSwitch.switchedFrom(this.language);
+        changeLanguage(language);
+        log.add("language", "language", language);
+    }
+
+    String language() { return language; }
+
+    private void changeLanguage(String language) {
+        // Words held for overlap matching still belong to the old language.
+        phrase(overlap.flush());
+        this.language = language;
     }
 
     /** The same as a failure of the session. */
@@ -296,6 +307,7 @@ final class Engine implements PhraseTracker.Sink {
 
         @Override public void onReadyForSpeech(Bundle b) {
             if (stale()) return;
+            languageSwitch.sessionReady();
             ready = true;
             sessionStart = pump.now();   // until now nobody was reading the repeated sound
             sessionFrom = pump.sessionFrom();
@@ -328,8 +340,10 @@ final class Engine implements PhraseTracker.Sink {
         @Override public void onError(int error) {
             if (stale()) return;
             log.add("error", "name", errorName(error), "pending", phrases.hasPending());
-            if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
-                    || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+            boolean languageError = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                    || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE;
+            String fallback = running && languageError ? languageSwitch.takeFallback() : null;
+            if ((languageError && fallback == null)
                     || error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 if (done != null) { complete(); return; }
                 abort();
@@ -337,6 +351,12 @@ final class Engine implements PhraseTracker.Sink {
                 return;
             }
             endSession(Math.min(100L << Math.min(failures++, 5), 3000));
+            if (fallback != null) {
+                String unavailable = language;
+                changeLanguage(fallback);
+                log.add("language_back", "from", unavailable, "to", fallback);
+                listener.onLanguageUnavailable(unavailable);
+            }
         }
 
         @Override public void onEndOfSpeech() {

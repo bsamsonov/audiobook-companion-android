@@ -45,6 +45,8 @@
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="settings_language">Language of the book</string>
+    <string name="settings_language_missing">not installed</string>
+    <string name="language_missing">The %1$s model is not installed on the phone</string>
     <string name="settings_language_en">Tap a word for its translation.</string>
     <string name="settings_language_other">Only the text: words of this language have no translation.</string>
     <string name="settings_night">Night mode</string>

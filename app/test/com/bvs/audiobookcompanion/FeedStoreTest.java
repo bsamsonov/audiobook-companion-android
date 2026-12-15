@@ -21,6 +21,7 @@ public final class FeedStoreTest {
         Path dir = Files.createTempDirectory("feed-store-test");
         try {
             roundTrip(dir.resolve("nested/feed.tsv"));
+            mixedLanguages(dir.resolve("languages.tsv"));
             reopenAfterKill(dir.resolve("kill.tsv"));
             tornTail(dir.resolve("torn.tsv"));
             damagedMiddle(dir.resolve("damaged.tsv"));
@@ -56,6 +57,24 @@ public final class FeedStoreTest {
             check(second != null && second.wall == -10 && second.audioMs == 0 && second.run.isEmpty()
                     && second.source.isEmpty() && second.text.isEmpty(), "empty fields");
             check(store.append(0, 0, "", "", "Next").id == 3, "ID after reopening");
+        }
+    }
+
+    private static void mixedLanguages(Path file) throws IOException {
+        Files.writeString(file, "ABC-FEED-V1\n1\t10\t20\trun\tBook\tOld phrase\n");
+        try (FeedStore store = new FeedStore(file.toFile())) {
+            store.append(30, 40, "run", "Book", "Neue Phrase", "de-DE");
+        }
+        check(Files.readAllLines(file).get(2).equals("2\t30\t40\trun\tBook\tNeue Phrase\tde-DE"),
+                "language is the last column");
+        try (FeedStore store = new FeedStore(file.toFile())) {
+            checkIds(store.last(2), 1, 2);
+            check(store.get(1).language.isEmpty(), "old phrase has no language");
+            check(store.get(2).language.equals("de-DE"), "new phrase keeps its language");
+            store.dropBefore(2);
+        }
+        try (FeedStore store = new FeedStore(file.toFile())) {
+            check(store.get(2).language.equals("de-DE"), "retained phrase keeps its language after trimming");
         }
     }
 

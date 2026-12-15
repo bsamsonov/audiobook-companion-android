@@ -58,6 +58,13 @@ public final class WordsTest {
         check("He gave up. “Mr. Harlow didn’t look well-fed,” she said - again.", sentenceOf(range(s, "up", "Mr")));
         check("the farm", range("Mr. Jones, of The\u00a0Farm.", "The", "Farm").expressions().get(0));
 
+        check("true", String.valueOf(Words.canTranslate("en-US", "hello")));
+        check("true", String.valueOf(Words.canTranslate("EN-gb", "123")));
+        check("false", String.valueOf(Words.canTranslate("de-DE", "Haus")));
+        check("false", String.valueOf(Words.canTranslate("es-ES", "hola")));
+        check("true", String.valueOf(Words.canTranslate("", "café")));
+        check("false", String.valueOf(Words.canTranslate("", "привет")));
+
         if (failures > 0) { System.out.println("WordsTest: " + failures + " FAILED"); System.exit(1); }
         System.out.println("WordsTest: OK");
     }

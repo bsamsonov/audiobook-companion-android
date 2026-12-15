@@ -29,14 +29,16 @@ final class FeedStore implements Closeable {
         final String run;
         final String source;
         final String text;
+        final String language;
 
-        private Phrase(long id, long wall, long audioMs, String run, String source, String text) {
+        private Phrase(long id, long wall, long audioMs, String run, String source, String text, String language) {
             this.id = id;
             this.wall = wall;
             this.audioMs = audioMs;
             this.run = run;
             this.source = source;
             this.text = text;
+            this.language = language;
         }
     }
 
@@ -108,11 +110,12 @@ final class FeedStore implements Closeable {
         try {
             String line = decoder.decode(bytes).toString();
             String[] fields = line.split("\t", -1);
-            if (fields.length != 6 || line.indexOf('\r') >= 0) return;
+            if ((fields.length != 6 && fields.length != 7) || line.indexOf('\r') >= 0) return;
             long id = Long.parseLong(fields[0]);
             if (id <= lastId) return;
             Phrase phrase = new Phrase(id, Long.parseLong(fields[1]), Long.parseLong(fields[2]),
-                    unescape(fields[3]), unescape(fields[4]), unescape(fields[5]));
+                    unescape(fields[3]), unescape(fields[4]), unescape(fields[5]),
+                    fields.length == 7 ? unescape(fields[6]) : "");
             phrases.add(phrase);
             lastId = id;
         } catch (CharacterCodingException | IllegalArgumentException damagedLine) {
@@ -120,10 +123,15 @@ final class FeedStore implements Closeable {
         }
     }
 
+    Phrase append(long wall, long audioMs, String run, String source, String text) throws IOException {
+        return append(wall, audioMs, run, source, text, "");
+    }
+
     /** Writes to the OS before publishing the phrase in memory. */
-    synchronized Phrase append(long wall, long audioMs, String run, String source, String text) throws IOException {
+    synchronized Phrase append(long wall, long audioMs, String run, String source, String text, String language)
+            throws IOException {
         if (lastId == Long.MAX_VALUE) throw new IOException("Feed IDs exhausted");
-        Phrase phrase = new Phrase(lastId + 1, wall, audioMs, run, source, text);
+        Phrase phrase = new Phrase(lastId + 1, wall, audioMs, run, source, text, language);
         ByteBuffer bytes = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(line(phrase)));
         long start = channel.position();
         try {
@@ -145,7 +153,7 @@ final class FeedStore implements Closeable {
 
     private static String line(Phrase p) {
         return p.id + "\t" + p.wall + "\t" + p.audioMs + "\t" + escape(p.run) + "\t" + escape(p.source) + "\t"
-                + escape(p.text) + "\n";
+                + escape(p.text) + "\t" + escape(p.language) + "\n";
     }
 
     /** Forgets the phrases older than this one, all of them for Long.MAX_VALUE. A failure leaves everything as it was. */

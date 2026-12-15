@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
             /** A long press on a finished phrase: then the finger selects words of that phrase. */
             private Hit anchor, selection;
             private final Runnable select = () -> {
-                if (!tap || hit == null || hit.phrase == null || !latin(hit.words.word())) return;
+                if (!tap || hit == null || hit.phrase == null || !hit.canTranslate()) return;
                 anchor = selection = hit;
                 Ui.buzz(this);
                 mark(hit.words, feed.phrases.indexOf(hit.phrase));
@@ -459,7 +459,7 @@ public class MainActivity extends Activity {
 
     private void openCard(Hit hit) {
         // The dictionary is English: a book in another language is only a transcript, and a tap must not stop the player.
-        if (!latin(hit.words.word())) {
+        if (!hit.canTranslate()) {
             card.close();   // as a tap past the words
             return;
         }
@@ -483,10 +483,6 @@ public class MainActivity extends Activity {
         shown = hit.words;
         shownRow = position;
         card.open(hit.words, hit.phrase == null ? CaptureService.source : hit.phrase.source);
-    }
-
-    static boolean latin(String word) {
-        return word.codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN);
     }
 
     /** The row is looked for anew: a layout while the finger was down may have given the view to another phrase. */
@@ -605,7 +601,11 @@ public class MainActivity extends Activity {
     private int dp(int n) { return Ui.dp(this, n); }
 
     /** What a tap means: the word, a place in its tapped line (a hyphen may break a word), its phrase or null for the one in progress. */
-    private record Hit(Words words, int at, FeedStore.Phrase phrase) {}
+    private record Hit(Words words, int at, FeedStore.Phrase phrase) {
+        boolean canTranslate() {
+            return Words.canTranslate(phrase == null ? CaptureService.language : phrase.language, words.word());
+        }
+    }
 
     /** The word nearest to this place of the list, null if none is in reach. */
     private Hit find(float x, float y) {

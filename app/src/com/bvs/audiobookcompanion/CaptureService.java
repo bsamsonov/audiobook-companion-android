@@ -27,6 +27,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.util.Log;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -45,7 +46,9 @@ import java.util.Locale;
 public class CaptureService extends Service implements AudioPump.Listener, Engine.Listener {
     /** Another language in the settings: the run goes on in it. A field, as the preferences keep their listeners weakly. */
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener languageWatch = (p, key) -> {
-        if (PREF_LANGUAGE.equals(key) && this.engine != null) this.engine.setLanguage(p.getString(PREF_LANGUAGE, DEFAULT_LANGUAGE));
+        if (!PREF_LANGUAGE.equals(key) || this.engine == null) return;
+        this.engine.setLanguage(p.getString(PREF_LANGUAGE, DEFAULT_LANGUAGE));
+        language = this.engine.language();
     };
 
     private static final String TAG = "AbCompanion";
@@ -71,6 +74,8 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
     static String progress = "";
     /** Title of what is being recognized, "" if unknown. */
     static String source = "";
+    /** Recognition language of the live phrase. */
+    static String language = "";
     /** Why the run has ended by itself or could not begin; "" while it goes on and after the Stop button. */
     static String message = "";
     static boolean active;
@@ -147,7 +152,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         log = new EventLog(new File(dir, "events.jsonl"), pump::now);
         boolean formatting = intent.getBooleanExtra(EXTRA_FORMATTING, true);
         // A change in the settings reaches the run at once, see languageWatch.
-        String language = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE).getString(PREF_LANGUAGE, DEFAULT_LANGUAGE);
+        language = SettingsActivity.language(this);
         log.add("start", "source", file == null ? "capture" : file, "formatting", formatting, "language", language,
                 "battery_uah", charge());
         findBook();
@@ -231,6 +236,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         log = null;
         wakeLock = null;
         progress = "";
+        language = "";
         changed();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf(lastStartId);   // a start that is already on its way survives
@@ -341,12 +347,20 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         if (!bookFound && source.isEmpty()) findBook();
         bookFound = false;
         try {
-            feed(this).append(System.currentTimeMillis(), pump.now(), run, source, t.trim());
+            feed(this).append(System.currentTimeMillis(), pump.now(), run, source, t.trim(), engine.language());
         } catch (IOException e) {
             Log.e(TAG, "phrase not saved", e);
             log.add("not_saved", "error", String.valueOf(e.getMessage()));
         }
         changed();
+    }
+
+    @Override public void onLanguageUnavailable(String unavailable) {
+        language = engine.language();
+        // The engine has already switched back, so languageWatch sees the same tag and does nothing.
+        getSharedPreferences(WordCard.PREFS, MODE_PRIVATE).edit().putString(PREF_LANGUAGE, language).apply();
+        Toast.makeText(this, getString(R.string.language_missing, SettingsActivity.name(unavailable)), Toast.LENGTH_SHORT)
+                .show();
     }
 
     @Override public void onFatal(String reason) { finish("engine: " + reason); }

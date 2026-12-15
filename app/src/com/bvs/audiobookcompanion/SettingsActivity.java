@@ -42,6 +42,12 @@ public final class SettingsActivity extends Activity {
 
     private SharedPreferences settings;
     private RadioGroup languages;
+    private List<String> installedLanguages = List.of();
+    private final SharedPreferences.OnSharedPreferenceChangeListener languageWatch = (p, key) -> {
+        if (!CaptureService.PREF_LANGUAGE.equals(key)) return;
+        RadioButton selected = languages.findViewById(languages.getCheckedRadioButtonId());
+        if (selected == null || !language(this).equals(selected.getTag())) showLanguages(installedLanguages);
+    };
     private TextView languageNote, ankiStatus, transferStatus;
     private Button transferButton;
     private Transfer transfer;
@@ -64,6 +70,7 @@ public final class SettingsActivity extends Activity {
         languageNote = label(0, 15, R.color.muted);
         content.addView(languageNote);
         showLanguages(List.of());
+        settings.registerOnSharedPreferenceChangeListener(languageWatch);
         findLanguages();
 
         content.addView(nightSwitch(), MATCH_PARENT, WRAP_CONTENT);
@@ -174,6 +181,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void showLanguages(List<String> installed) {
+        installedLanguages = installed;
         String current = language(this);
         List<String> tags = new ArrayList<>();
         tags.add(CaptureService.DEFAULT_LANGUAGE);
@@ -184,10 +192,12 @@ public final class SettingsActivity extends Activity {
         languages.removeAllViews();
         for (int i = 0; i < tags.size(); i++) {
             String tag = tags.get(i);
+            boolean available = installed.contains(tag);
             RadioButton b = new RadioButton(this);
             b.setId(i + 1);
             b.setTag(tag);
-            b.setText(name(tag));
+            b.setText(available ? name(tag) : name(tag) + " — " + getString(R.string.settings_language_missing));
+            b.setEnabled(available);
             b.setTextSize(18);
             b.setTextColor(getColor(R.color.text));
             b.setButtonTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.accent)));
@@ -203,13 +213,13 @@ public final class SettingsActivity extends Activity {
     }
 
     private void showNote() {
-        boolean english = language(this).startsWith("en");
+        boolean english = Words.isEnglish(language(this));
         String note = getString(english ? R.string.settings_language_en : R.string.settings_language_other);
         languageNote.setText(note);
     }
 
     /** "English (United States)" in the language of the interface. */
-    private static String name(String tag) {
+    static String name(String tag) {
         Locale l = Locale.forLanguageTag(tag);
         String name = l.getDisplayName();
         return name.isEmpty() ? tag : Character.toUpperCase(name.charAt(0)) + name.substring(1);
@@ -294,6 +304,7 @@ public final class SettingsActivity extends Activity {
     @Override public Object onRetainNonConfigurationInstance() { return transfer; }
 
     @Override protected void onDestroy() {
+        settings.unregisterOnSharedPreferenceChangeListener(languageWatch);
         dropRecognizer();
         super.onDestroy();
     }
