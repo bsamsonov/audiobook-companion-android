@@ -97,6 +97,16 @@ final class SyncMap {
 
     long duration(int file) { return file >= 0 && file < durations.length ? durations[file] : 0; }
 
+    /** The time from the start of the book; -1 when the map does not give the length of a file before this one. */
+    long bookTime(int file, long ms) {
+        for (int i = 0; i < file; i++) {
+            long length = duration(i);
+            if (length <= 0) return -1;
+            ms += length;
+        }
+        return ms;
+    }
+
     /** The last word that starts at or before this moment; null before the first. */
     Position at(int file, long ms) {
         int low = 0, high = size;
@@ -110,12 +120,23 @@ final class SyncMap {
 
     /** {file, ms} of the first word at or after the position; null after the last. */
     long[] timeOf(Position p) {
+        int i = indexFrom(p);
+        return i == size ? null : new long[]{files[i], times[i]};
+    }
+
+    /** The first word of the map at or after the position; null after the last. */
+    Position wordFrom(Position p) {
+        int i = indexFrom(p);
+        return i == size ? null : new Position(blocks[i], offsets[i]);
+    }
+
+    private int indexFrom(Position p) {
         int low = 0, high = size;
         while (low < high) {
             int mid = (low + high) >>> 1;
             if (blocks[mid] < p.block || blocks[mid] == p.block && offsets[mid] < p.offset) low = mid + 1;
             else high = mid;
         }
-        return low == size ? null : new long[]{files[low], times[low]};
+        return low;
     }
 }
