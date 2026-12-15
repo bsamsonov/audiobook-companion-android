@@ -68,11 +68,25 @@ def read_book(path):
     return title, words
 
 
+def audio_fingerprint(path):
+    """Hash of the first and last megabyte and the size: tells apart files of the same name and size."""
+    h = hashlib.sha1(str(os.path.getsize(path)).encode())
+    with open(path, 'rb') as f:
+        h.update(f.read(1 << 20))
+        f.seek(max(0, os.path.getsize(path) - (1 << 20)))
+        h.update(f.read())
+    return h.hexdigest()
+
+
 def transcribe(audio, cache, cli, model, threads):
     """Returns [(word, ms)] for one audio file; whisper JSON is cached by file name and size."""
     key = hashlib.sha1(f'{os.path.basename(audio)}:{os.path.getsize(audio)}:{os.path.basename(model)}'
                        .encode()).hexdigest()[:12]
     stem = os.path.join(cache, os.path.splitext(os.path.basename(audio))[0] + '.' + key)
+    fingerprint = audio_fingerprint(audio)
+    if os.path.exists(stem + '.json') and os.path.exists(stem + '.src'):
+        if open(stem + '.src').read() != fingerprint:
+            os.remove(stem + '.json')  # same name and size, other audio
     if not os.path.exists(stem + '.json'):
         with tempfile.TemporaryDirectory() as tmp:
             wav = os.path.join(tmp, 'a.wav')
@@ -82,6 +96,8 @@ def transcribe(audio, cache, cli, model, threads):
             subprocess.run([cli, '-m', model, '-l', 'en', '-t', str(threads), '-ojf', '-of', stem + '.part', '-f', wav],
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             os.replace(stem + '.part.json', stem + '.json')
+    with open(stem + '.src', 'w') as f:
+        f.write(fingerprint)
     data = json.load(open(stem + '.json', encoding='utf-8', errors='replace'))
     words, current, start = [], '', 0
     for segment in data['transcription']:
@@ -95,6 +111,9 @@ def transcribe(audio, cache, cli, model, threads):
             if not current.strip():
                 start = token['offsets']['from']
             current += text
+        # a segment ends a word: the next one may start without a space
+        words.extend((norm(w), start) for w in WORD.findall(current))
+        current = ''
     if current:
         words.extend((norm(w), start) for w in WORD.findall(current))
     duration = 0
