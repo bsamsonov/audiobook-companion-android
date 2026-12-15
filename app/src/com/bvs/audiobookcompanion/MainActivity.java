@@ -137,6 +137,12 @@ public class MainActivity extends Activity {
         middle.addView(keepScreenOn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48), Gravity.CENTER));
         bar.addView(middle, new LinearLayout.LayoutParams(0, dp(48), 1));
         bar.addView(clear, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        Button settings = Ui.button(this, false);
+        settings.setText("⚙");
+        settings.setTextSize(22);
+        settings.setContentDescription(getString(R.string.settings));
+        settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        bar.addView(settings, new LinearLayout.LayoutParams(dp(48), dp(48)));
         message = new TextView(this);
         message.setTextSize(15);
         message.setTextColor(getColor(R.color.text));
@@ -428,6 +434,8 @@ public class MainActivity extends Activity {
     private void toEnd() { list.setSelectionFromTop(list.getCount() - 1, -100_000); }
 
     private void openCard(Hit hit) {
+        // The dictionary is English: a book in another language is only a transcript, and a tap must not stop the player.
+        if (!latin(hit.words.word())) return;
         checkEnd();
         int position = hit.phrase == null ? feed.getCount() : feed.phrases.indexOf(hit.phrase);
         markedTop = KEEP;
@@ -439,6 +447,10 @@ public class MainActivity extends Activity {
         mark(hit.words, position);
         book.setVisibility(View.INVISIBLE);
         card.open(hit.words, hit.phrase == null ? CaptureService.source : hit.phrase.source);
+    }
+
+    static boolean latin(String word) {
+        return word.codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN);
     }
 
     /** The row is looked for anew: a layout while the finger was down may have given the view to another phrase. */

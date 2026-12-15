@@ -41,4 +41,14 @@
     <string name="settings_transfer_failed">Не удалось перенести сохранённые слова в Anki.</string>
     <string name="stopped">Остановлено: %s</string>
     <string name="stopped_by_system">Остановлено системой</string>
+    <string name="settings">Настройки</string>
+    <string name="back">Назад</string>
+    <string name="settings_language">Язык книги</string>
+    <string name="settings_language_en">Нажми на слово, чтобы увидеть перевод.</string>
+    <string name="settings_language_other">Только текст: для слов этого языка перевода нет.</string>
+    <string name="settings_language_next_start">Действует со следующего «Старт».</string>
+    <string name="settings_anki">Anki</string>
+    <string name="settings_transfer">Перенести слова в Anki</string>
+    <string name="settings_transfer_about">Слова, сохранённые в файл, уйдут в колоду; те, что уже есть в Anki, пропускаются.</string>
+    <string name="settings_anki_no_access">AnkiDroid попросит доступ.</string>
 </resources>

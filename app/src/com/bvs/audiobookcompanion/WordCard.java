@@ -283,8 +283,10 @@ final class WordCard extends LinearLayout {
         });
     }
 
+    static File wordsFile(Context c) { return new File(c.getExternalFilesDir(null), "words.tsv"); }
+
     private static String save(Context c, Card card, String deck, boolean ankiAvailable) {
-        File file = new File(c.getExternalFilesDir(null), "words.tsv");
+        File file = wordsFile(c);
         try {
             new WordsTsv(file).add(card, LocalDate.now());
         } catch (IOException e) {

@@ -1,0 +1,269 @@
+package com.bvs.audiobookcompanion;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.speech.RecognitionSupport;
+import android.speech.RecognitionSupportCallback;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+
+/** The language of recognition and the transfer of saved words to Anki. */
+public final class SettingsActivity extends Activity {
+    private static final ExecutorService ANKI_WORKER = Executors.newSingleThreadExecutor();
+
+    private record Transfer(CompletableFuture<WordActions.Counts> result) {}
+
+    private SharedPreferences settings;
+    private RadioGroup languages;
+    private TextView languageNote, ankiStatus, transferStatus;
+    private Button transferButton;
+    private Transfer transfer;
+    private boolean transferring, asked;
+    private SpeechRecognizer recognizer;
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        settings = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
+        int pad = Ui.dp(this, 16);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(pad, 0, pad, pad);
+
+        content.addView(label(R.string.settings_language, 20, R.color.text));
+        languages = new RadioGroup(this);
+        content.addView(languages, MATCH_PARENT, WRAP_CONTENT);
+        languageNote = label(0, 15, R.color.muted);
+        content.addView(languageNote);
+        showLanguages(List.of());
+        findLanguages();
+
+        TextView anki = label(R.string.settings_anki, 20, R.color.text);
+        anki.setPadding(0, Ui.dp(this, 28), 0, Ui.dp(this, 8));
+        content.addView(anki);
+        ankiStatus = label(0, 15, R.color.muted);
+        content.addView(ankiStatus);
+        transferButton = Ui.bigButton(this, false);
+        transferButton.setMaxLines(2);
+        transferButton.setText(R.string.settings_transfer);
+        transferButton.setOnClickListener(v -> requestTransfer());
+        content.addView(transferButton, MATCH_PARENT, Ui.dp(this, 64));
+        transferStatus = label(0, 15, R.color.muted);
+        transferStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        content.addView(transferStatus);
+
+        ScrollView scroll = new ScrollView(this);
+        Ui.scrollbar(scroll, getColor(R.color.text));
+        scroll.addView(content);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.addView(header(), MATCH_PARENT, WRAP_CONTENT);
+        root.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        root.setFitsSystemWindows(true);
+        root.setBackgroundColor(getColor(R.color.background));
+        setContentView(root);
+        getWindow().setStatusBarColor(getColor(R.color.surface));
+        getWindow().setNavigationBarColor(getColor(R.color.background));
+
+        if (saved != null) transferStatus.setText(saved.getCharSequence("transferStatus"));
+        if (getLastNonConfigurationInstance() instanceof Transfer running) watchTransfer(running);
+    }
+
+    private LinearLayout header() {
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(getColor(R.color.surface));
+        header.setMinimumHeight(Ui.dp(this, 64));
+        Button back = Ui.button(this, false);
+        back.setText("←");
+        back.setTextSize(24);
+        back.setContentDescription(getString(R.string.back));
+        back.setOnClickListener(v -> finish());
+        header.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64)));
+        TextView title = label(R.string.settings, 20, R.color.text);
+        title.setPadding(0, 0, 0, 0);
+        header.addView(title);
+        return header;
+    }
+
+    private TextView label(int text, int size, int color) {
+        TextView t = new TextView(this);
+        if (text != 0) t.setText(text);
+        t.setTextSize(size);
+        t.setTextColor(getColor(color));
+        t.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+        return t;
+    }
+
+    // ---------------------------------------------------------------- language
+
+    /** Only what the phone can recognize offline right now; asked of the same recognizer the runs use. */
+    private void findLanguages() {
+        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) return;
+        recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        recognizer.checkRecognitionSupport(intent, getMainExecutor(), new RecognitionSupportCallback() {
+            @Override public void onSupportResult(RecognitionSupport s) {
+                if (!isDestroyed()) showLanguages(s.getInstalledOnDeviceLanguages());
+                dropRecognizer();
+            }
+            @Override public void onError(int error) { dropRecognizer(); }
+        });
+    }
+
+    private void dropRecognizer() {
+        if (recognizer != null) recognizer.destroy();
+        recognizer = null;
+    }
+
+    private void showLanguages(List<String> installed) {
+        String current = language(this);
+        List<String> tags = new ArrayList<>();
+        tags.add(CaptureService.DEFAULT_LANGUAGE);
+        for (String tag : installed) if (!tags.contains(tag)) tags.add(tag);
+        if (!tags.contains(current)) tags.add(current);   // chosen before its model was removed
+        languages.setOnCheckedChangeListener(null);
+        languages.removeAllViews();
+        for (int i = 0; i < tags.size(); i++) {
+            String tag = tags.get(i);
+            RadioButton b = new RadioButton(this);
+            b.setId(i + 1);
+            b.setTag(tag);
+            b.setText(name(tag));
+            b.setTextSize(18);
+            b.setTextColor(getColor(R.color.text));
+            b.setButtonTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.accent)));
+            b.setMinHeight(Ui.dp(this, 56));
+            languages.addView(b, MATCH_PARENT, WRAP_CONTENT);
+            if (tag.equals(current)) languages.check(b.getId());
+        }
+        languages.setOnCheckedChangeListener((g, id) -> {
+            settings.edit().putString(CaptureService.PREF_LANGUAGE, (String) g.findViewById(id).getTag()).apply();
+            showNote();
+        });
+        showNote();
+    }
+
+    private void showNote() {
+        boolean english = language(this).startsWith("en");
+        String note = getString(english ? R.string.settings_language_en : R.string.settings_language_other);
+        if (CaptureService.active) note += "\n" + getString(R.string.settings_language_next_start);
+        languageNote.setText(note);
+    }
+
+    /** "English (United States)" in the language of the interface. */
+    private static String name(String tag) {
+        Locale l = Locale.forLanguageTag(tag);
+        String name = l.getDisplayName();
+        return name.isEmpty() ? tag : Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    static String language(Context c) {
+        return c.getSharedPreferences(WordCard.PREFS, MODE_PRIVATE)
+                .getString(CaptureService.PREF_LANGUAGE, CaptureService.DEFAULT_LANGUAGE);
+    }
+
+    // ---------------------------------------------------------------- transfer to Anki
+
+    @Override protected void onResume() {
+        super.onResume();
+        showNote();
+        updateAnkiControls();
+    }
+
+    private void updateAnkiControls() {
+        boolean available = AnkiDroid.isAvailable(this);
+        int message = !available ? R.string.no_ankidroid
+                : AnkiDroid.hasPermission(this) ? R.string.settings_transfer_about : R.string.settings_anki_no_access;
+        ankiStatus.setText(message);
+        transferButton.setVisibility(available ? View.VISIBLE : View.GONE);
+        transferButton.setEnabled(!transferring);
+        transferStatus.setVisibility(transferStatus.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private void requestTransfer() {
+        if (transferring || !AnkiDroid.isAvailable(this)) return;
+        if (AnkiDroid.hasPermission(this)) {
+            startTransfer();
+        } else if (!asked) {
+            asked = true;
+            requestPermissions(new String[]{AnkiDroid.PERMISSION}, WordCard.REQ_ANKI);
+        } else {
+            updateAnkiControls();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(request, permissions, grants);
+        if (request != WordCard.REQ_ANKI) return;
+        asked = false;
+        if (AnkiDroid.hasPermission(this)) startTransfer();
+        else updateAnkiControls();
+    }
+
+    private void startTransfer() {
+        Context app = getApplicationContext();
+        String deck = settings.getString(WordCard.PREF_DECK, WordCard.DEFAULT_DECK);
+        watchTransfer(new Transfer(CompletableFuture.supplyAsync(() -> {
+            try {
+                WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(app)).read();
+                return WordActions.transfer(rows, new AnkiDroid(app, deck)::add);
+            } catch (IOException error) {
+                throw new CompletionException(error);
+            }
+        }, ANKI_WORKER)));
+    }
+
+    private void watchTransfer(Transfer running) {
+        transfer = running;
+        transferring = true;
+        transferStatus.setText(R.string.adding);
+        updateAnkiControls();
+        running.result().whenComplete((counts, error) -> runOnUiThread(() -> {
+            if (transfer != running || isDestroyed() || isFinishing()) return;
+            transferring = false;
+            transferStatus.setText(error != null ? getText(R.string.settings_transfer_failed)
+                    : getString(counts.stopped() ? R.string.settings_transfer_stopped : R.string.settings_transfer_result,
+                            counts.added(), counts.duplicates(), counts.skipped()));
+            updateAnkiControls();
+        }));
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (!transferring) state.putCharSequence("transferStatus", transferStatus.getText());
+    }
+
+    @Override public Object onRetainNonConfigurationInstance() { return transfer; }
+
+    @Override protected void onDestroy() {
+        dropRecognizer();
+        super.onDestroy();
+    }
+}

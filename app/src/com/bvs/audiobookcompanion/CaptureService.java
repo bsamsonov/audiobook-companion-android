@@ -51,6 +51,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
     static final String EXTRA_DATA = "data";
     /** Name of a 16 kHz mono 16-bit WAV in the files directory: recognized instead of a capture. */
     static final String EXTRA_FILE = "file";
+    static final String PREF_LANGUAGE = "language", DEFAULT_LANGUAGE = "en-US";
     static final String EXTRA_FORMATTING = "formatting";
     /** Save the sound too (115 MB an hour): for comparing with another recognizer. */
     static final String EXTRA_WAV = "wav";
@@ -140,7 +141,10 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         pump = new AudioPump(this);
         log = new EventLog(new File(dir, "events.jsonl"), pump::now);
         boolean formatting = intent.getBooleanExtra(EXTRA_FORMATTING, true);
-        log.add("start", "source", file == null ? "capture" : file, "formatting", formatting, "battery_uah", charge());
+        // Taken once per run: a change in the settings works from the next Start.
+        String language = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE).getString(PREF_LANGUAGE, DEFAULT_LANGUAGE);
+        log.add("start", "source", file == null ? "capture" : file, "formatting", formatting, "language", language,
+                "battery_uah", charge());
         findBook();
         wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "abcompanion:run");
         wakeLock.acquire();   // released in release(), which onDestroy() calls too
@@ -154,7 +158,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
             in.skipNBytes(44);
             pump.start(in, wav);
         }
-        engine = new Engine(this, pump, log, "en-US", formatting, this);
+        engine = new Engine(this, pump, log, language, formatting, this);
         engine.start();
         message = "";
         changed();
