@@ -14,7 +14,7 @@ final class Lemmatizer {
     enum Kind {
         EXACT, APOSTROPHE, IRREGULAR, PLURAL, PAST, PROGRESSIVE, COMPARATIVE, SUPERLATIVE, ADVERB,
         PARTICIPLE_ADVERB, NEGATED,
-        MAN_PLURAL, VERB_SPELLING, NOUN_SPELLING, ADVERB_SPELLING, FORWARDS, TOE_ADJECTIVE
+        MAN_PLURAL, VERB_SPELLING, NOUN_SPELLING, OUR_SPELLING, ADVERB_SPELLING, FORWARDS, TOE_ADJECTIVE
     }
 
     record Candidate(String key, Kind kind) {}
@@ -521,8 +521,9 @@ final class Lemmatizer {
         int length = word.length();
         if (length > 4 && word.endsWith("men")) forms.putIfAbsent(strip(word, 3) + "man", Kind.MAN_PLURAL);
         if (word.endsWith("ably") || word.endsWith("ibly")) forms.putIfAbsent(strip(word, 1) + "e", Kind.ADVERB);
-        if (length > 4 && word.endsWith("our")) forms.putIfAbsent(strip(word, 3) + "or", Kind.NOUN_SPELLING);
-        if (length > 5 && word.endsWith("ours")) forms.putIfAbsent(strip(word, 4) + "or", Kind.NOUN_SPELLING);
+        // British -our: a noun or a verb (honour, colour, favour), the plural or the verb with -s.
+        if (length > 4 && word.endsWith("our")) forms.putIfAbsent(strip(word, 3) + "or", Kind.OUR_SPELLING);
+        if (length > 5 && word.endsWith("ours")) forms.putIfAbsent(strip(word, 4) + "or", Kind.OUR_SPELLING);
         switch (word) {
             case "afterward" -> forms.putIfAbsent("afterwards", Kind.ADVERB_SPELLING);
             case "forwards" -> forms.put("forward", Kind.FORWARDS);   // also the plural and the verb of forward

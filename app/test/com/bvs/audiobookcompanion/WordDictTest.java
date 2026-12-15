@@ -137,6 +137,7 @@ final class WordDictTest {
                 daisy	daisy	noun		маргаритка
                 daisy	Daisy	proper_noun		Дейзи
                 demeanor	demeanor	noun		манеры
+                devour	devour	verb		пожирать
                 dye	dye	verb		красить
                 elizabeth	Elizabeth	proper_noun		Елизавета
                 eve	Eve	proper_noun		Ева
@@ -155,10 +156,13 @@ final class WordDictTest {
                 forward	forward	adverb		вперёд
                 forward	forward	noun		нападающий
                 forward	forward	verb		пересылать
+                four	four	numeral		четыре
                 gentleman	gentleman	noun		джентльмен
                 go	go	verb		идти
                 going	going	noun		уход
                 good	good	adjective		хороший
+                honor	honor	noun		честь
+                honor	honor	verb		чтить
                 inquiry	inquiry	noun		запрос
                 lat	lat	noun		лат
                 late	late	adjective		поздний
@@ -183,6 +187,7 @@ final class WordDictTest {
                 parlor	parlor	noun		гостиная
                 parlor	parlor	adjective		салонный
                 parlour	parlour	noun		гостиная
+                pour	pour	verb		лить
                 rise	rise	verb		подниматься
                 rize	Rize	proper_noun		Ризе
                 sally	Sally			Салли
@@ -263,6 +268,14 @@ final class WordDictTest {
         expect(dict, "civilisation", "civilization");
         expect(dict, "parlour", "parlour", "parlor");
         expect(dict, "demeanour", "demeanor");
+        // -our is not only a noun: honour is a verb as well, honours the verb with -s.
+        expect(dict, "honour", "honor");
+        partsOfSpeech(dict, "honour", "noun", "verb");
+        partsOfSpeech(dict, "honours", "noun", "verb");
+        // The rule does not touch words that are not in the dictionary in that spelling, or are too short (pour, four).
+        expect(dict, "pour", "pour");
+        expect(dict, "devour", "devour");
+        expect(dict, "four", "four");
         expect(dict, "tailour", "tailor");
         expect(dict, "seated", "seat");
         expect(dict, "elizabeth's", "Elizabeth");

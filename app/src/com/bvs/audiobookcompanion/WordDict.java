@@ -145,6 +145,7 @@ final class WordDict {
             case COMPARATIVE, SUPERLATIVE -> pos.equals("adjective") || pos.equals("adverb");
             case ADVERB -> pos.equals("adjective");
             case MAN_PLURAL, NOUN_SPELLING -> pos.equals("noun");
+            case OUR_SPELLING -> pos.equals("noun") || pos.equals("verb");
             case VERB_SPELLING -> pos.equals("verb");
             case ADVERB_SPELLING -> pos.equals("adverb") || pos.equals("preposition");
             case FORWARDS -> pos.equals("adverb") || pos.equals("noun") || pos.equals("verb");
