@@ -69,5 +69,7 @@
     <string name="play_from_here">Играть отсюда</string>
     <string name="speed">Скорость</string>
     <string name="speed_value">Скорость %s×</string>
+    <string name="font_size">Размер шрифта</string>
+    <string name="font_size_value">Размер шрифта: %d</string>
     <string name="change_book">Выбрать другую книгу</string>
 </resources>

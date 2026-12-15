@@ -40,6 +40,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.io.File;
@@ -62,6 +63,9 @@ public class ReadAlongActivity extends Activity {
     private static final String TAG = "ReadAlong";
     private static final int REQ_TREE = 10, REQ_NOTIFICATIONS = 11;
     private static final String PREF_TREE = "last_tree", PREF_NOTIFICATIONS_ASKED = "notifications_asked";
+    /** The book text size in px, as in Reader Companion; the headings are scaled from it. */
+    private static final String PREF_FONT = "font_px";
+    private static final int DEFAULT_FONT_PX = 65, MIN_FONT_PX = 40, MAX_FONT_PX = 120;
     private static final int TICK_MS = 75;
     private static final int KEEP = Integer.MIN_VALUE;
     private static final float[] SPEEDS = {0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
@@ -119,6 +123,7 @@ public class ReadAlongActivity extends Activity {
     /** The row the underline sits on. */
     private TextView underlined;
     private int controlsState = -1;
+    private int fontPx = DEFAULT_FONT_PX;
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -132,6 +137,7 @@ public class ReadAlongActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         player = ReadAlongPlayer.get(this);
         prefs = getSharedPreferences(ReadAlongPlayer.PREFS, MODE_PRIVATE);
+        fontPx = Math.max(MIN_FONT_PX, Math.min(MAX_FONT_PX, prefs.getInt(PREF_FONT, DEFAULT_FONT_PX)));
         int pad = dp(20);
 
         title = new TextView(this);
@@ -576,13 +582,54 @@ public class ReadAlongActivity extends Activity {
     // ---------------------------------------------------------------- menu
 
     private void showMenu() {
-        String[] items = {getString(R.string.speed_value, speedText(player.speed())), getString(R.string.change_book),
-                getString(R.string.settings)};
+        String[] items = {getString(R.string.speed_value, speedText(player.speed())), getString(R.string.font_size),
+                getString(R.string.change_book), getString(R.string.settings)};
         new AlertDialog.Builder(this).setItems(items, (d, which) -> {
             if (which == 0) chooseSpeed();
-            else if (which == 1) chooseBook();
+            else if (which == 1) chooseFont();
+            else if (which == 2) chooseBook();
             else startActivity(new Intent(this, SettingsActivity.class));
         }).show();
+    }
+
+    /** A slider with a sample line; the book itself is redrawn when the dialog closes, so the place is not lost while dragging. */
+    private void chooseFont() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(12), dp(20), 0);
+        TextView label = new TextView(this);
+        SeekBar bar = new SeekBar(this);
+        bar.setMin(MIN_FONT_PX);
+        bar.setMax(MAX_FONT_PX);
+        bar.setProgress(fontPx);
+        bar.setContentDescription(getString(R.string.font_size));
+        TextView sample = new TextView(this);
+        sample.setText(R.string.font_sample);
+        sample.setPadding(0, dp(12), 0, dp(12));
+        label.setText(getString(R.string.font_size_value, fontPx));
+        sample.setTextSize(TypedValue.COMPLEX_UNIT_PX, fontPx);
+        box.addView(label);
+        box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(sample);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int size, boolean fromUser) {
+                label.setText(getString(R.string.font_size_value, size));
+                sample.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+                if (fromUser) prefs.edit().putInt(PREF_FONT, size).apply();
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar b) {}
+            @Override public void onStopTrackingTouch(SeekBar b) {}
+        });
+        new AlertDialog.Builder(this).setTitle(R.string.font_size).setView(box)
+                .setPositiveButton(android.R.string.ok, null)
+                .setOnDismissListener(d -> {
+                    int size = Math.max(MIN_FONT_PX, Math.min(MAX_FONT_PX, prefs.getInt(PREF_FONT, DEFAULT_FONT_PX)));
+                    if (size == fontPx) return;
+                    fontPx = size;
+                    tape.notifyDataSetChanged();   // the underline is put back by getView
+                    if (autoScroll && !card.isOpen()) list.post(() -> follow(true));
+                }).show();
     }
 
     private void chooseSpeed() {
@@ -921,7 +968,7 @@ public class ReadAlongActivity extends Activity {
             }
             Block block = loaded.book.blocks.get(i);
             boolean heading = block.kind == Block.HEADING, subtitle = block.kind == Block.SUBTITLE;
-            view.setTextSize(heading ? 26 : subtitle ? 21 : 18);
+            view.setTextSize(TypedValue.COMPLEX_UNIT_PX, heading ? fontPx * 26f / 18 : subtitle ? fontPx * 21f / 18 : fontPx);
             int style = heading || subtitle ? Typeface.BOLD
                     : block.kind == Block.EPIGRAPH || block.kind == Block.CITE ? Typeface.ITALIC : Typeface.NORMAL;
             view.setTypeface(Typeface.DEFAULT, style);

@@ -71,5 +71,8 @@
     <string name="play_from_here">Play from here</string>
     <string name="speed">Speed</string>
     <string name="speed_value">Speed %s×</string>
+    <string name="font_size">Font size</string>
+    <string name="font_size_value">Font size: %d</string>
+    <string name="font_sample">The room was lit by one lamp, and Holmes sat with his chin upon his hands.</string>
     <string name="change_book">Choose another book</string>
 </resources>
