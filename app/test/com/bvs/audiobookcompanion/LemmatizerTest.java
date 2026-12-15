@@ -80,6 +80,9 @@ final class LemmatizerTest {
         exact("…?!");
         exact("unheard", "unheard");   // not "heard": the negation would be lost
         exact("after", "after", "afte");
+        // -our needs more than four letters: pour and four are not por and for.
+        exact("pour", "pour");
+        exact("four", "four");
         exact("only", "only");
         exact("omen", "omen");
         exact("rise", "rise");
