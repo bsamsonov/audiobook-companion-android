@@ -16,14 +16,12 @@ final class Chapters {
         Position start = new Position(chapter.block, 0);
         Position word = map.wordFrom(start);
         if (word == null) return null;
-        for (int i = toc.indexOf(chapter) + 1; i < toc.size(); i++) {
-            TocEntry next = toc.get(i);
-            if (next.level <= chapter.level && next.block > chapter.block) {
-                if (word.block >= next.block) return null;
-                break;
-            }
+        // The nearest such entry in the text, not in the list: a contents may list chapters out of the text order
+        int end = Integer.MAX_VALUE;
+        for (TocEntry next : toc) {
+            if (next.level <= chapter.level && next.block > chapter.block) end = Math.min(end, next.block);
         }
-        return map.timeOf(start);
+        return word.block >= end ? null : map.timeOf(start);
     }
 
     /** When the chapter starts, from the start of the book: m:ss, or h:mm:ss from an hour on; empty when not known. */

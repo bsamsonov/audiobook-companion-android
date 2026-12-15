@@ -630,10 +630,18 @@ public class ReadAlongActivity extends Activity {
                         goToChapter(chapter);
                         return;
                     }
+                    // The card paused the voice: it plays on only after the jump, not for a moment at the old place
+                    boolean resume = resumeAfterCard;
+                    resumeAfterCard = false;
                     autoScroll = false;   // or the new size would scroll after the voice over the place of the jump
                     card.close();
                     list.post(() -> {   // after the text has got its full height back: a new size forgets the place set
-                        if (loaded == l) goToChapter(chapter);
+                        if (destroyed || loaded != l) return;
+                        goToChapter(chapter);
+                        if (resume) {
+                            player.play();
+                            updateControls();
+                        }
                     });
                 });
         contentsDialog.setOnDismissListener(d -> { if (contentsDialog == d) contentsDialog = null; });

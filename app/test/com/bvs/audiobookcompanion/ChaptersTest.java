@@ -43,6 +43,8 @@ final class ChaptersTest {
         // Two entries on one block: the next one does not cut the first one off.
         TocEntry title = new TocEntry("Title", 1, 6), sub = new TocEntry("Subtitle", 1, 6);
         eq("[0, 65000]", Arrays.toString(Chapters.timeOf(map, List.of(title, sub, TWO), title)));
+        // A contents out of the text order: the preface ends at the part, not at the notes listed right after it.
+        eq("null", Arrays.toString(Chapters.timeOf(map, List.of(PREFACE, NOTES, PART, ONE), PREFACE)));
         System.out.println("ChaptersTest: ok");
     }
 
