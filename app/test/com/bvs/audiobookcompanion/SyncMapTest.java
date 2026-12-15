@@ -23,6 +23,8 @@ final class SyncMapTest {
             "1\t100\t1\t7",
             "1\t4000\t3\t2",
             "5\t9000\t4\t0",         // no such file: skipped
+            "1\t5000\t2147483648\t0",  // a block that does not fit an int: skipped
+            "1\t6000\t4\t2147483648",  // the same for the offset
             "");
 
     public static void main(String[] args) throws IOException {

@@ -57,6 +57,8 @@ final class SyncMap {
             if (p.length < 4) continue;
             long file = number(p[0]), ms = number(p[1]), block = number(p[2]), offset = number(p[3]);
             if (file < 0 || ms < 0 || block < 0 || offset < 0 || !names.isEmpty() && file >= names.size()) continue;
+            // They are narrowed to int below: a number that does not fit would wrap to a negative one
+            if (file > Integer.MAX_VALUE || block > Integer.MAX_VALUE || offset > Integer.MAX_VALUE) continue;
             // Words go forward in both: what does not is a misread line.
             if (file < lastFile || file == lastFile && ms < lastTime) continue;
             if (block < lastBlock || block == lastBlock && offset < lastOffset) continue;

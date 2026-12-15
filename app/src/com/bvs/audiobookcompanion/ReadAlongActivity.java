@@ -392,6 +392,8 @@ public class ReadAlongActivity extends Activity {
                     loaded = null;
                     kept = null;
                     current = -1;
+                    heardBlock = -1;
+                    underlined = null;
                     closeCardForGood();
                     player.unload();
                     title.setText("");
@@ -660,7 +662,7 @@ public class ReadAlongActivity extends Activity {
             }
             return;
         }
-        if (p.block >= loaded.book.blocks.size()) return;
+        if (p.block < 0 || p.block >= loaded.book.blocks.size()) return;
         Words w = Words.heard(loaded.book.blocks.get(p.block).text, p.offset);
         if (w == null || p.block == heardBlock && w.start == heardStart) return;
         heardBlock = p.block;
