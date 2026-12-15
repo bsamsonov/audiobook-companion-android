@@ -2,12 +2,42 @@
 # Builds build/app.apk with plain SDK tools (no Gradle).
 #   ./build.sh           build
 #   ./build.sh test      run every test/**/*Test.java (plain Java, main() with exit code)
+#   ./build.sh api34     check app sources against the Android 14 APIs (minSdk); needs platforms;android-34
 #   ./build.sh install   build + adb install -r
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
 BT="$SDK/build-tools/${BUILD_TOOLS_VERSION:-35.0.0}"
 PLATFORM="$SDK/platforms/android-35/android.jar"
+
+if [ "${1:-}" = "api34" ]; then
+    # Compiles against android-34 only, so a call to an API added after Android 14 fails to compile. The JDK's own classes are
+    # replaced by Android 14's core stubs, and every java.* class used must exist in android.jar.
+    API34="$SDK/platforms/android-34"
+    if [ ! -f "$API34/android.jar" ] || [ ! -f "$API34/core-for-system-modules.jar" ]; then
+        echo "Android SDK Platform 34 is required: $API34 (sdkmanager \"platforms;android-34\")" >&2
+        exit 1
+    fi
+    rm -rf build/api34 && mkdir -p build/api34/gen
+    "$BT/aapt2" compile --dir res -o build/api34/res.zip
+    "$BT/aapt2" link -o build/api34/r.apk -I "$API34/android.jar" --min-sdk-version 34 --manifest AndroidManifest.xml \
+        --java build/api34/gen build/api34/res.zip
+    javac -source 17 -target 17 -Xlint:-options -encoding UTF-8 -classpath "$API34/android.jar" \
+        --limit-modules java.base --patch-module "java.base=$API34/core-for-system-modules.jar" -d build/api34 \
+        $(find src build/api34/gen -name '*.java')
+    unzip -Z1 "$API34/android.jar" | sed -n 's/^\(java\/.*\)\.class$/\1/p' | sort -u > build/api34/android-java.txt
+    find build/api34/com -name '*.class' -print0 | xargs -0 javap -v 2>/dev/null \
+        | grep -o 'java/[A-Za-z0-9_/$]*' | sed 's/\$.*//' | sort -u \
+        | grep -v -E '^java/lang/(Record|invoke/.*|runtime/.*)$' > build/api34/used-java.txt
+    MISSING=$(comm -23 build/api34/used-java.txt build/api34/android-java.txt)
+    if [ -n "$MISSING" ]; then
+        echo "Java classes missing on Android 14:" >&2
+        echo "$MISSING" >&2
+        exit 1
+    fi
+    echo "API 34: OK"
+    exit 0
+fi
 
 if [ "${1:-}" = "test" ]; then
     # Everything compiles against android.jar, the tests run without it: only plain-Java classes can be tested.

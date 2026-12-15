@@ -14,9 +14,11 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android SDK packages
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-34" "build-tools;35.0.0" > /dev/null
       - name: Test the app
         run: app/build.sh test
+      - name: Android 14 API check
+        run: app/build.sh api34
       - name: Test the tools
         run: python3 -m unittest discover -s tools
       - name: Build
