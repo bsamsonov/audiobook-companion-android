@@ -389,6 +389,8 @@ public class ReadAlongActivity extends Activity {
                     title.setText("");
                     tape.notifyDataSetChanged();
                     updateControls();
+                    overlay.setVisibility(View.GONE);
+                    autoScroll = true;
                     showStatus(getString(R.string.book_failed, failed));
                     showEmpty(true);
                     return;
@@ -640,10 +642,11 @@ public class ReadAlongActivity extends Activity {
         Position p = loaded.map.at(player.file(), player.ms());
         int s = p == null ? -1 : sentences.indexOf(p);
         int target;
+        long[] at = null;   // the time of the start of the sentence heard now
         if (direction > 0) {
             target = s + 1;
         } else {
-            long[] at = s < 0 ? null : loaded.map.timeOf(sentences.start(s));
+            at = s < 0 ? null : loaded.map.timeOf(sentences.start(s));
             // Not far into the sentence: the one before; otherwise this one once more
             boolean far = at != null && at[0] == player.file() && player.ms() - at[1] > RESTART_MS;
             target = far ? s : s - 1;
@@ -651,7 +654,9 @@ public class ReadAlongActivity extends Activity {
         target = Math.max(0, Math.min(target, sentences.size() - 1));
         long[] t = loaded.map.timeOf(sentences.start(target));
         // A sentence with no word of its own in the map is heard at the time of the next one: go on back until it is before now
-        while (direction < 0 && target > 0 && (t == null || t[0] > player.file() || t[0] == player.file() && t[1] >= player.ms())) {
+        // (not before the playing place: a sentence without words of its own gets the time of the next one, that is of this one)
+        long[] limit = at != null ? at : new long[]{player.file(), player.ms()};
+        while (direction < 0 && target < s && target > 0 && (t == null || t[0] > limit[0] || t[0] == limit[0] && t[1] >= limit[1])) {
             target--;
             t = loaded.map.timeOf(sentences.start(target));
         }

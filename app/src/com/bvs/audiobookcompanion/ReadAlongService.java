@@ -48,7 +48,11 @@ public class ReadAlongService extends Service {
                 NotificationManager.IMPORTANCE_LOW));
         session = new MediaSession(this, "ReadAlong");
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { player.play(); }
+            // The start from the background is allowed only for a foreground service: it must be one before the player asks for the focus
+            @Override public void onPlay() {
+                goForeground();
+                player.play();
+            }
             @Override public void onPause() { player.pause(); }
             @Override public void onSkipToNext() { player.skip(1); }
             @Override public void onSkipToPrevious() { player.skip(-1); }
@@ -94,6 +98,16 @@ public class ReadAlongService extends Service {
     }
 
     private void update() {
+        if (!player.loaded()) {
+            // No book: nothing to show, nothing to keep alive
+            main.removeCallbacks(idle);
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            foreground = false;
+            getSystemService(NotificationManager.class).cancel(ID);
+            session.setActive(false);
+            stopSelf();
+            return;
+        }
         boolean playing = player.playing();
         session.setMetadata(new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, player.title())

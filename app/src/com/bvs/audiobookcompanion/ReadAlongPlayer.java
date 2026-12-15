@@ -115,6 +115,7 @@ final class ReadAlongPlayer {
         names = List.of();
         file = 0;
         pendingMs = 0;
+        error = "";
         changed();
     }
 
