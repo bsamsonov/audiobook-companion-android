@@ -87,7 +87,11 @@ final class ReadAlongPlayer {
     private long pendingMs;
     /** Set: the place is given relative to a file whose length is not known yet; the jumps made meanwhile add up in it. */
     private Relative pending;
-    /** Where the book stood when {@link #pending} was set: the place to go back to if the jump ends in a file that cannot be opened. */
+    /**
+     * Set by a jump into another file until that file is prepared: the place is not saved meanwhile, and if the file cannot be
+     * played the book goes back to where it stood before the jump ({@link #settledFile}, {@link #settledMs}).
+     */
+    private boolean rollback;
     private int settledFile;
     private long settledMs;
     /** What the owner wants; the player may be unable to do it yet (preparing) or for a while (a call). */
@@ -136,6 +140,7 @@ final class ReadAlongPlayer {
         file = f >= 0 && f < uris.size() ? f : 0;
         pendingMs = f == file ? Math.max(0, prefs.getLong(key + ".ms", 0)) : 0;
         pending = null;
+        rollback = false;
         prepare();
         changed();
     }
@@ -150,6 +155,7 @@ final class ReadAlongPlayer {
         file = 0;
         pendingMs = 0;
         pending = null;
+        rollback = false;
         error = "";
         changed();
     }
@@ -265,6 +271,7 @@ final class ReadAlongPlayer {
                 Log.w(TAG, "seek", e);
             }
         } else {
+            markJump();
             file = f;
             pendingMs = ms;
             prepare();
@@ -273,13 +280,18 @@ final class ReadAlongPlayer {
         changed();
     }
 
+    /** Remembers where the book stands before a jump into another file (the first of the jumps made before it is prepared). */
+    private void markJump() {
+        if (rollback) return;
+        settledFile = file;
+        settledMs = ms();
+        rollback = true;
+    }
+
     /** Opens the file of {@code r} and goes to the place when its length is known (see {@link #onPrepared}). */
     private void seekRelative(Relative r) {
         ended = false;
-        if (pending == null) {
-            settledFile = file;
-            settledMs = ms();
-        }
+        markJump();
         file = r.file;
         pendingMs = 0;
         pending = r;
@@ -324,7 +336,7 @@ final class ReadAlongPlayer {
     }
 
     void save() {
-        if (!loaded() || pending != null) return;   // the place is not known yet; it is saved when it is
+        if (!loaded() || pending != null || rollback) return;   // the place is not known or not playable yet; saved when it is
         prefs.edit().putInt(key + ".file", file).putLong(key + ".ms", ms()).apply();
     }
 
@@ -482,6 +494,10 @@ final class ReadAlongPlayer {
                 pending = null;
                 settled = true;
             }
+            if (rollback) {   // the file of the jump plays: its place may be kept now
+                rollback = false;
+                settled = true;
+            }
             long rest = pendingMs - baseMs;   // with an index: less than a frame
             if (rest > 0) {
                 seeking = true;
@@ -560,11 +576,12 @@ final class ReadAlongPlayer {
     /** The file cannot be played: stopped, with the jump that was waiting for it (it would never be settled). */
     private void fail(String message) {
         error = message;
-        if (pending != null) {   // the jump was never made: the place saved is still the one before it
+        if (rollback) {   // the jump was never made: the place saved is still the one before it
             file = settledFile;
             pendingMs = settledMs;
-            pending = null;
+            rollback = false;
         }
+        pending = null;
         wantPlay = false;
         release();
         abandonFocus();
