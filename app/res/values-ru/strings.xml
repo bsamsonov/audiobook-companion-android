@@ -15,6 +15,8 @@
     <string name="not_allowed">Захват звука не разрешён</string>
     <string name="feed_failed">Лента не читается: %s</string>
     <string name="deck_question">Добавлять карточки в колоду «%s»?</string>
+    <string name="book_question">Добавлять в карточки название книги? Телефон сообщает, что сейчас играет, только приложениям с доступом к уведомлениям. Сами уведомления приложение не читает.\n\nВключи доступ в настройках, вернись и снова нажми «Старт».</string>
+    <string name="open_settings">Открыть настройки</string>
     <string name="yes">Да</string>
     <string name="no">Нет</string>
     <string name="to_anki">В Anki</string>
@@ -34,7 +36,6 @@
     <string name="no_translation">нет перевода</string>
     <string name="not_saved">Не сохранено: %s</string>
     <string name="no_translator">Google Переводчик не установлен</string>
-    <string name="listening">Слушаю</string>
     <string name="stopped">Остановлено: %s</string>
     <string name="stopped_by_system">Остановлено системой</string>
 </resources>

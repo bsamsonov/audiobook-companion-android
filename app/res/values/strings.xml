@@ -17,6 +17,8 @@
     <string name="not_allowed">Sound capture is not allowed</string>
     <string name="feed_failed">Cannot read the saved text: %s</string>
     <string name="deck_question">Add cards to the deck “%s”?</string>
+    <string name="book_question">Add the title of the book to the cards? Android tells what is playing only to apps with access to notifications. The app does not read the notifications themselves.\n\nTurn the access on in the settings, come back and tap Start again.</string>
+    <string name="open_settings">Open settings</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="to_anki">To Anki</string>
@@ -36,7 +38,6 @@
     <string name="no_translation">no translation</string>
     <string name="not_saved">Not saved: %s</string>
     <string name="no_translator">Google Translate is not installed</string>
-    <string name="listening">Listening</string>
     <string name="stopped">Stopped: %s</string>
     <string name="stopped_by_system">Stopped by the system</string>
 </resources>

@@ -3,7 +3,9 @@ package com.bvs.audiobookcompanion;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.media.AudioManager;
@@ -12,6 +14,7 @@ import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.Layout;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -48,6 +51,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final int REQ_PERMISSIONS = 1;
     private static final int REQ_CAPTURE = 2;
+    private static final String PREF_BOOK_ASKED = "book_asked";
 
     private static final int MAX_SCREENS = 3;
     private static final int KEPT_SCREENS = 2;
@@ -59,7 +63,8 @@ public class MainActivity extends Activity {
     private static final int SLIP = 18;
     private static final int QUIET_MS = 350;
 
-    private TextView status;
+    /** Only what the buttons don't tell: why the listening has ended by itself or has not begun, an error of the feed. */
+    private TextView message;
     private TextView progress;
     private ListView list;
     private TextView hint;
@@ -112,6 +117,9 @@ public class MainActivity extends Activity {
         // Works only while this window is visible.
         keepScreenOn = new CheckBox(this);
         keepScreenOn.setText(R.string.keep_screen_on);
+        keepScreenOn.setTextSize(15);   // as the buttons of the row
+        keepScreenOn.setMaxLines(1);
+        keepScreenOn.setEllipsize(android.text.TextUtils.TruncateAt.END);
         keepScreenOn.setTextColor(getColor(R.color.text));
         keepScreenOn.setButtonTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.accent)));
         keepScreenOn.setChecked(getPreferences(MODE_PRIVATE).getBoolean("keepScreenOn", true));
@@ -121,23 +129,24 @@ public class MainActivity extends Activity {
         });
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
+        button.setMinWidth(dp(88));   // the row does not move when Start becomes Stop
         bar.addView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
-        bar.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
+        // Between the buttons, so that Clear is far from Stop. Only the box and its text react, not the free place around;
+        // with a very large font it is the text that gives way, not the buttons.
+        FrameLayout middle = new FrameLayout(this);
+        middle.addView(keepScreenOn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48), Gravity.CENTER));
+        bar.addView(middle, new LinearLayout.LayoutParams(0, dp(48), 1));
         bar.addView(clear, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
-        status = new TextView(this);
-        status.setTextColor(getColor(R.color.muted));
-        status.setPadding(dp(4), 0, dp(8), 0);
-        LinearLayout second = new LinearLayout(this);
-        second.setGravity(Gravity.CENTER_VERTICAL);
-        second.addView(status, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        keepScreenOn.setPadding(0, 0, dp(12), 0);
-        second.addView(keepScreenOn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        message = new TextView(this);
+        message.setTextSize(15);
+        message.setTextColor(getColor(R.color.text));
+        message.setPadding(dp(8), dp(4), dp(8), dp(4));
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setBackgroundColor(getColor(R.color.surface));
         top.setPadding(dp(12), dp(8), dp(8), dp(8));
         top.addView(bar);
-        top.addView(second);
+        top.addView(message);
 
         // The phrase in progress is the footer: it changes several times a second, the rows above don't.
         progress = line();
@@ -202,7 +211,15 @@ public class MainActivity extends Activity {
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.addView(top);
-        column.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        hint = line();
+        hint.setTextSize(17);
+        hint.setTextColor(getColor(R.color.muted));
+        hint.setText(R.string.hint);
+        hint.setPadding(pad, dp(28), pad, 0);
+        FrameLayout text = new FrameLayout(this);
+        text.addView(list);
+        text.addView(hint);
+        column.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         card = new WordCard(this, () -> {
             book.setVisibility(View.VISIBLE);
             quiet();
@@ -225,12 +242,6 @@ public class MainActivity extends Activity {
         root.setFitsSystemWindows(true);
         root.setBackgroundColor(getColor(R.color.background));
         root.addView(column);
-        hint = line();
-        hint.setTextSize(17);
-        hint.setTextColor(getColor(R.color.muted));
-        hint.setText(R.string.hint);
-        hint.setPadding(pad, dp(140), pad, 0);
-        root.addView(hint);
         setContentView(root);
         night = isNight(getResources().getConfiguration());
         int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -316,13 +327,39 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS},
                     REQ_PERMISSIONS);
         } else {
-            askCapture();
+            askToStart();
         }
+    }
+
+    private void askToStart() { if (!askBook()) askCapture(); }
+
+    /** Once: the title of the book for the cards. Everything else works without it. */
+    private boolean askBook() {
+        SharedPreferences p = getSharedPreferences(WordCard.PREFS, MODE_PRIVATE);
+        if (BookAccess.granted(this) || p.getBoolean(PREF_BOOK_ASKED, false)) return false;
+        p.edit().putBoolean(PREF_BOOK_ASKED, true).apply();
+        new AlertDialog.Builder(this).setMessage(R.string.book_question)
+                .setPositiveButton(R.string.open_settings, (d, w) -> {
+                    Intent page = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                                    BookAccess.component(this).flattenToString());
+                    if (!open(page) && !open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))) askCapture();
+                }).setNegativeButton(R.string.no, (d, w) -> askCapture()).show();
+        return true;
     }
 
     @Override public void onRequestPermissionsResult(int req, String[] names, int[] results) {
         if (req == WordCard.REQ_ANKI) card.onPermission();   // refused: the word goes to the file only
-        if (req == REQ_PERMISSIONS && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) askCapture();
+        if (req == REQ_PERMISSIONS && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) askToStart();
+    }
+
+    private boolean open(Intent page) {
+        try {
+            startActivity(page);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            return false;
+        }
     }
 
     private void askCapture() {
@@ -334,7 +371,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req, int result, Intent data) {
         if (req != REQ_CAPTURE) return;
         if (result != RESULT_OK || data == null) {
-            CaptureService.status = getString(R.string.not_allowed);
+            CaptureService.message = getString(R.string.not_allowed);
             show();
             return;
         }
@@ -353,12 +390,12 @@ public class MainActivity extends Activity {
     private void show() {
         applyKeepScreenOn();
         button.setText(CaptureService.active ? R.string.stop : R.string.start);
-        Ui.style(button, CaptureService.active ? Ui.PLAIN : Ui.MAIN);
-        status.setText(CaptureService.status);
-        status.setTextColor(getColor(CaptureService.active ? R.color.accent : R.color.muted));
+        Ui.style(button, CaptureService.active ? Ui.SECOND : Ui.MAIN);
+        button.setEnabled(!CaptureService.stopping);   // the last phrase is still awaited
         showPlayer();
-        // New rows make the list cancel the touch, and the tap on a word would be lost.
+        // New rows make the list cancel the touch, and the message moves the list: the tap on a word would be lost.
         if (touching) return;
+        showMessage(CaptureService.message);
         // Not in the scroll listener: after a pull past the end the list never reports that it is idle again.
         checkEnd();
         try {
@@ -460,7 +497,12 @@ public class MainActivity extends Activity {
     }
 
     private void failed(IOException e) {
-        status.setText(getString(R.string.feed_failed, e.getMessage()));
+        showMessage(getString(R.string.feed_failed, e.getMessage()));
+    }
+
+    private void showMessage(String text) {
+        message.setText(text);
+        message.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void clear() {

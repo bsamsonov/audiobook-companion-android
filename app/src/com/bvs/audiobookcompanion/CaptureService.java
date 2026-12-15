@@ -46,6 +46,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
     private static final String TAG = "AbCompanion";
     private static final String CHANNEL = "capture";
     static final String ACTION_STOP = "stop";
+    private static final String STOP_BUTTON = "stop button";
     static final String EXTRA_RESULT = "result";
     static final String EXTRA_DATA = "data";
     /** Name of a 16 kHz mono 16-bit WAV in the files directory: recognized instead of a capture. */
@@ -64,8 +65,11 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
     static String progress = "";
     /** Title of what is being recognized, "" if unknown. */
     static String source = "";
-    static String status = "";
+    /** Why the run has ended by itself or could not begin; "" while it goes on and after the Stop button. */
+    static String message = "";
     static boolean active;
+    /** Still {@link #active}: the last phrase is awaited. */
+    static boolean stopping;
     static Runnable onChange;
 
     private static FeedStore feed;
@@ -83,17 +87,20 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
     private MediaProjection projection;
     private PowerManager.WakeLock wakeLock;
     private String run;
+    /** A run on a file: its name is the title. */
+    private boolean fromFile;
+    /** {@link #source} is already that of the phrase being recognized. */
+    private boolean bookFound;
     private int silentSeconds;
     private int restartEvery;
     private int seconds;
     private int lastStartId;
-    private boolean stopping;
     private boolean watching;
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         lastStartId = startId;
         if (intent == null || ACTION_STOP.equals(intent.getAction())) {
-            if (active) finish("stop button");
+            if (active) finish(STOP_BUTTON);
             else stopSelf(startId);
             return START_NOT_STICKY;
         }
@@ -127,11 +134,14 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         if (!dir.mkdirs()) throw new IOException("can't create " + dir);
         run = id;
         source = file == null ? "" : file;
+        fromFile = file != null;
+        bookFound = false;
         deleteOldRuns();
         pump = new AudioPump(this);
         log = new EventLog(new File(dir, "events.jsonl"), pump::now);
         boolean formatting = intent.getBooleanExtra(EXTRA_FORMATTING, true);
         log.add("start", "source", file == null ? "capture" : file, "formatting", formatting, "battery_uah", charge());
+        findBook();
         wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "abcompanion:run");
         wakeLock.acquire();   // released in release(), which onDestroy() calls too
         watch();
@@ -146,7 +156,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         }
         engine = new Engine(this, pump, log, "en-US", formatting, this);
         engine.start();
-        status = getString(R.string.listening);
+        message = "";
         changed();
     }
 
@@ -185,7 +195,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
         if (stopping || !active) return;
         stopping = true;
         if (log != null) log.add("stop", "reason", reason, "battery_uah", charge());
-        status = getString(R.string.stopped, reason);
+        message = reason.equals(STOP_BUTTON) ? "" : getString(R.string.stopped, reason);
         changed();
         if (engine != null) engine.finish(this::release);
         else release();
@@ -194,6 +204,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
     private void release() {
         if (!active) return;
         active = false;
+        stopping = false;
         if (pump != null) { pump.stop(); pump.closeSession(); }
         if (projection != null) projection.stop();
         if (watching) {
@@ -218,7 +229,7 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
     @Override public void onDestroy() {
         if (active) {
             if (log != null && !stopping) log.add("stop", "reason", "service destroyed", "battery_uah", charge());
-            if (!stopping) status = getString(R.string.stopped_by_system);
+            if (!stopping) message = getString(R.string.stopped_by_system);
             if (engine != null) engine.abort();
             release();
         }
@@ -294,12 +305,30 @@ public class CaptureService extends Service implements AudioPump.Listener, Engin
 
     // ---------------------------------------------------------------- Engine.Listener
 
+    /** Asked once a phrase, at its start: the book of the words, and no calls to the player every second. */
+    private void findBook() {
+        if (fromFile) return;
+        String book = BookAccess.playing(this);
+        if (book == null || book.equals(source)) return;   // paused: the last known one stays
+        source = book;
+        log.add("book", "title", book);
+    }
+
     @Override public void onProgress(String t) {
+        if (t.isEmpty()) {
+            bookFound = false;   // the phrase is over, given out or held back
+        } else if (!bookFound) {
+            findBook();
+            bookFound = true;
+        }
         progress = t;
         changed();
     }
 
     @Override public void onPhrase(String t) {
+        // A phrase without any progress before it may be one held back since the last book: that title stays.
+        if (!bookFound && source.isEmpty()) findBook();
+        bookFound = false;
         try {
             feed(this).append(System.currentTimeMillis(), pump.now(), run, source, t.trim());
         } catch (IOException e) {
