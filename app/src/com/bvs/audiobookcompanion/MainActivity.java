@@ -485,8 +485,14 @@ public class MainActivity extends Activity {
             card.close();   // as a tap past the words
             return;
         }
-        checkEnd();
         int position = hit.phrase == null ? feed.getCount() : feed.phrases.indexOf(hit.phrase);
+        // The same word once more: as Continue, the card closes and the book goes on.
+        if (card.isOpen() && marked != null && markedRow == position
+                && marked.start == hit.words.start && marked.end == hit.words.end) {
+            card.close();
+            return;
+        }
+        checkEnd();
         markedTop = KEEP;
         if (!card.isOpen()) quiet();
         bringInSight(hit);
