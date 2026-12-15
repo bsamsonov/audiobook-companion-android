@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 /** What was tapped in the text: the word, its sentence, the expressions it may be a part of. */
 final class Words {
     /** A dot after these does not end a sentence. */
-    private static final Pattern ABBREVIATION = Pattern.compile("(?:.*\\W)?(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Prof)\\.\\s*", Pattern.DOTALL);
+    static final Pattern ABBREVIATION = Pattern.compile("(?:.*\\W)?(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Prof)\\.\\s*", Pattern.DOTALL);
 
     final String text;
     final int start, end;
