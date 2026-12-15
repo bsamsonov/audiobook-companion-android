@@ -114,7 +114,7 @@ Version 0.11, an early version tried by its author on one phone: Samsung Galaxy 
   The Anki button needs [AnkiDroid](https://github.com/ankidroid/Anki-Android).
 - **What it asks for:** the microphone permission (Android requires it for the recognizer), the consent to capture sound of other apps
   (asked on every start), notifications (for the foreground service), and access to AnkiDroid's database when you first save a
-  word. It can also be given notification access, only to read the title of the book that is playing; it reads nothing else.
+  word. It can also be given notification access, only to read the title, album and artist of what is playing, which name the book in the run log and on saved cards; it reads nothing else.
   Read Along reads the one folder you choose.
 - **Installing an APK by hand:** Android asks to allow installs from the app that opens the file, and Play Protect may warn about an
   unknown developer. On recent Samsung phones (One UI 6.1.1 and newer) Auto Blocker is on by default and blocks such installs

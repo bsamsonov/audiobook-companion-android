@@ -104,7 +104,9 @@ The tests cover explicit base forms and sample dictionary rows for forms such as
 `organised`, UTF-8 lookup, result ordering, part-of-speech filtering, and fallback behavior.
 [LemmatizerTest.java](../app/test/com/bvs/audiobookcompanion/LemmatizerTest.java), [WordDictTest.java](../app/test/com/bvs/audiobookcompanion/WordDictTest.java), [WordsTest.java](../app/test/com/bvs/audiobookcompanion/WordsTest.java)
 
-- The dictionary is English → Russian only. For a book in another language the app shows the recognized text without translation.
+- The dictionary is English → Russian only. For a book in another language a tap on a word does nothing, and the text is shown without translation.
+  In the feed the language is the one chosen in the settings (the recognition model). In Read Along it is the language the book file declares;
+  a plain text file declares none, so it counts as English unless it contains Cyrillic letters.
 - Coverage depends on the bundled entries and the forms the rules can generate. A fallback may return
   a related sense with a different part of speech, and the card leaves sense selection to the reader.
 - Phrase lookup depends on stored expressions. For free-form translation, a separate button can pass
