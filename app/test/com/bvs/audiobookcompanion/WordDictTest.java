@@ -229,6 +229,10 @@ final class WordDictTest {
         expect(dict, "oman", "Oman");
         expect(dict, "omen", "omen");
         expect(dict, "rise", "rise");
+        // A name is no stem of a common word in any pass, the last fallback included; the word itself stays.
+        expect(dict, "rize", "Rize");
+        expect(dict, "rizes");
+        expect(dict, "rized");
         expect(dict, "going", "go", "going");
         expect(dict, "animals", "animal");
         partsOfSpeech(dict, "animals", "noun");

@@ -132,11 +132,12 @@ final class WordDict {
      */
     private static boolean compatible(Kind kind, String pos, boolean capitalized, Boolean strict) {
         // The word itself and its forms with a clitic (elizabeth's, daisy'll): names included.
-        if (strict == null || kind == Kind.EXACT || kind == Kind.APOSTROPHE) return true;
+        if (kind == Kind.EXACT || kind == Kind.APOSTROPHE) return true;
+        // A name is no stem of a common word (seated is not Seat), not even in the last fallback.
+        if (pos.equals("proper_noun")) return false;
+        if (strict == null) return true;
         // An untagged Sally or Slope is a name or a slur, not the stem of sallied or sloped: not even in the fallback.
         if (pos.isEmpty()) return !capitalized;
-        // A name is no stem of a common word (seated is not Seat), not even in the fallback.
-        if (pos.equals("proper_noun")) return false;
         if (!strict) return true;
         return switch (kind) {
             case PLURAL -> pos.equals("noun") || pos.equals("verb") || pos.equals("numeral");
