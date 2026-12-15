@@ -128,6 +128,7 @@ No Gradle: `app/build.sh` calls the SDK tools directly. Needs JDK 17+, Python 3,
 
 ```bash
 app/build.sh test       # tests, no device needed
+app/build.sh api34      # checks the sources against the Android 14 APIs (needs platforms;android-34)
 app/build.sh            # app/build/app.apk; the first build downloads the dictionary (20 MB)
 app/build.sh install    # build and install over adb
 ```
