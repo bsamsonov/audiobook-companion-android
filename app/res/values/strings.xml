@@ -54,4 +54,20 @@
     <string name="settings_transfer">Transfer saved words to Anki</string>
     <string name="settings_transfer_about">Words saved to the file go to the deck; those already in Anki are skipped.</string>
     <string name="settings_anki_no_access">AnkiDroid will ask for access.</string>
+    <string name="read_along">Read Along</string>
+    <string name="choose_book">Choose a book folder</string>
+    <string name="choose_book_hint">Pick a folder with the audio files and one EPUB or FB2 of the same book. A sync map made by tools/align_book.py (*.sync.tsv) goes in the same folder, or into the app\'s folder sync/ on the phone.</string>
+    <string name="book_loading">Loading the book…</string>
+    <string name="book_failed">Cannot open the book: %s</string>
+    <string name="no_audio">No audio files in the folder</string>
+    <string name="no_text">No EPUB or FB2 in the folder: only the audio plays</string>
+    <string name="no_sync">No sync map: the text and the audio go on their own</string>
+    <string name="sync_mismatch">The sync map is for other audio files: ignored</string>
+    <string name="sentence_back">Previous sentence</string>
+    <string name="sentence_forward">Next sentence</string>
+    <string name="back_to_current">Back to current</string>
+    <string name="play_from_here">Play from here</string>
+    <string name="speed">Speed</string>
+    <string name="speed_value">Speed %s×</string>
+    <string name="change_book">Choose another book</string>
 </resources>

@@ -1,0 +1,141 @@
+package com.bvs.audiobookcompanion;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ServiceInfo;
+import android.graphics.drawable.Icon;
+import android.media.AudioManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+/**
+ * Keeps the book playing when the screen is off: a foreground service with a media notification and a media session
+ * (headset buttons, the lock screen). The sound itself is in {@link ReadAlongPlayer}.
+ */
+public class ReadAlongService extends Service {
+    private static final String CHANNEL = "readalong";
+    private static final int ID = 2;
+    private static final String ACTION_TOGGLE = "toggle", ACTION_BACK = "back", ACTION_FORWARD = "forward";
+    /** Paused for so long: the service goes away, the notification with it. */
+    private static final long IDLE_MS = 10 * 60_000;
+
+    private ReadAlongPlayer player;
+    private MediaSession session;
+    private boolean foreground;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable idle = this::stopSelf;
+    private final ReadAlongPlayer.Listener listener = this::update;
+    private final BroadcastReceiver noisy = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { player.pause(); }
+    };
+
+    @Override public void onCreate() {
+        super.onCreate();
+        player = ReadAlongPlayer.get(this);
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, getString(R.string.read_along),
+                NotificationManager.IMPORTANCE_LOW));
+        session = new MediaSession(this, "ReadAlong");
+        session.setCallback(new MediaSession.Callback() {
+            @Override public void onPlay() { player.play(); }
+            @Override public void onPause() { player.pause(); }
+            @Override public void onSkipToNext() { player.skip(1); }
+            @Override public void onSkipToPrevious() { player.skip(-1); }
+            @Override public void onSeekTo(long pos) { player.seek(player.file(), pos); }
+        });
+        session.setActive(true);
+        registerReceiver(noisy, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), Context.RECEIVER_NOT_EXPORTED);
+        player.addListener(listener);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent == null ? null : intent.getAction();
+        if (ACTION_TOGGLE.equals(action)) player.toggle();
+        else if (ACTION_BACK.equals(action)) player.skip(-1);
+        else if (ACTION_FORWARD.equals(action)) player.skip(1);
+        // startForegroundService() must be answered at once, whatever the player says
+        goForeground();
+        update();
+        if (!player.loaded()) stopSelf();
+        return START_NOT_STICKY;
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public void onDestroy() {
+        main.removeCallbacks(idle);
+        player.removeListener(listener);
+        unregisterReceiver(noisy);
+        session.release();
+        super.onDestroy();
+    }
+
+    private void goForeground() {
+        if (foreground) return;
+        foreground = true;
+        startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+    }
+
+    private void update() {
+        boolean playing = player.playing();
+        session.setMetadata(new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, player.title())
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, player.fileName())
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, player.duration()).build());
+        session.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
+                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO)
+                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, player.ms(), playing ? player.speed() : 0f)
+                .build());
+        main.removeCallbacks(idle);
+        if (playing || player.wanted()) {
+            goForeground();
+        } else if (foreground) {
+            // Paused: the notification stays and can be swiped away, but nothing holds the process any more
+            stopForeground(STOP_FOREGROUND_DETACH);
+            foreground = false;
+            main.postDelayed(idle, IDLE_MS);
+        } else {
+            main.postDelayed(idle, IDLE_MS);
+        }
+        getSystemService(NotificationManager.class).notify(ID, notification());
+    }
+
+    private Notification notification() {
+        boolean playing = player.playing();
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, ReadAlongActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
+        Notification.Action back = action(R.drawable.back, getString(R.string.sentence_back), ACTION_BACK);
+        Notification.Action toggle = playing
+                ? action(R.drawable.pause, getString(R.string.pause), ACTION_TOGGLE)
+                : action(R.drawable.play, getString(R.string.play), ACTION_TOGGLE);
+        Notification.Action forward = action(R.drawable.forward, getString(R.string.sentence_forward), ACTION_FORWARD);
+        return new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.play)
+                .setContentTitle(player.title().isEmpty() ? getString(R.string.read_along) : player.title())
+                .setContentText(player.fileName())
+                .setContentIntent(open)
+                .setOngoing(playing)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .addAction(back).addAction(toggle).addAction(forward)
+                .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1, 2))
+                .build();
+    }
+
+    private Notification.Action action(int icon, String title, String name) {
+        PendingIntent intent = PendingIntent.getForegroundService(this, name.hashCode(),
+                new Intent(this, ReadAlongService.class).setAction(name), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Action.Builder(Icon.createWithResource(this, icon), title, intent).build();
+    }
+}

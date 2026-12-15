@@ -12,4 +12,6 @@
     <color name="selected">#F3DDB5</color>
     <!-- The same day and night -->
     <color name="icon_background">#85500A</color>
+    <!-- The word under the translation card, over the highlighted sentence -->
+    <color name="read_mark">#E6C27A</color>
 </resources>
