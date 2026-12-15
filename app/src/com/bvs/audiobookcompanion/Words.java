@@ -44,18 +44,40 @@ final class Words {
         return null;
     }
 
-    /** The same word in a newer version of the text, the nearest to the old place; null if it is gone. */
+    /**
+     * The same word in a newer version of the text; null if it is gone. Of several such words the one with the same
+     * neighbours wins (the second "that" of "that that"), then the nearest to the old place.
+     */
     Words in(String newer) {
         if (newer.equals(text)) return this;   // a finished phrase; a selected range would not be found word by word
+        String wanted = same(word());
+        String before = neighbour(before(text, start)), after = neighbour(next(text, end));
         Words best = null;
+        int bestScore = -1;
         for (Words w = next(newer, 0); w != null; w = next(newer, w.end)) {
-            if (w.word().equalsIgnoreCase(word())
-                    && (best == null || Math.abs(w.start - start) < Math.abs(best.start - start))) best = w;
+            if (!same(w.word()).equals(wanted)) continue;
+            int score = (before.equals(neighbour(before(newer, w.start))) ? 1 : 0)
+                    + (after.equals(neighbour(next(newer, w.end))) ? 1 : 0);
+            if (score > bestScore || score == bestScore && Math.abs(w.start - start) < Math.abs(best.start - start)) {
+                best = w;
+                bestScore = score;
+            }
         }
         return best;
     }
 
     String word() { return text.substring(start, end); }
+
+    /** A word as a revision of the text may spell it: no case, a typographic apostrophe as a straight one. */
+    private static String same(String word) { return word.toLowerCase(Locale.ROOT).replace('\u2019', '\''); }
+
+    private static String neighbour(Words w) { return w == null ? "" : same(w.word()); }
+
+    /** The word that ends before {@code to}, null if none. */
+    private static Words before(String text, int to) {
+        for (int i = to - 1; i >= 0; i--) if (inWord(text, i)) return at(text, i);
+        return null;
+    }
 
     static boolean isEnglish(String language) { return language.regionMatches(true, 0, "en", 0, 2); }
 

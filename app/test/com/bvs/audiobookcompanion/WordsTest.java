@@ -48,6 +48,12 @@ public final class WordsTest {
         Words cat = Words.at("the cat sat", 5);
         check("2", String.valueOf(cat.in("a cat sat").start));
         check("null", String.valueOf(cat.in("the car sat")));
+        // A repeated word: the occurrence with the same neighbours, not the nearest one.
+        Words that = Words.at("he said that that was enough", 15);
+        check("17", String.valueOf(that.in("he had said that that was enough").start));
+        check("21", String.valueOf(that.in("he had said that that was enough").end));
+        // The recognizer swaps a straight apostrophe for a typographic one.
+        check("0", String.valueOf(Words.at("don't", 1).in("don\u2019t go").start));
 
         check("dog", Words.next("so - the dog", 8).word());
         check("well-fed", Words.next("a well-fed cat", 7).word());
