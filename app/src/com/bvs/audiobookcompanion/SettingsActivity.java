@@ -139,6 +139,11 @@ public final class SettingsActivity extends Activity {
         night.setTextColor(getColor(R.color.text));
         night.setMinHeight(Ui.dp(this, 56));
         night.setPadding(0, Ui.dp(this, 20), 0, 0);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        night.setThumbTintList(new android.content.res.ColorStateList(states,
+                new int[] {getColor(R.color.accent), getColor(R.color.muted)}));
+        night.setTrackTintList(new android.content.res.ColorStateList(states,
+                new int[] {getColor(R.color.accent) & 0x80FFFFFF, getColor(R.color.muted) & 0x80FFFFFF}));
         int mode = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
         night.setChecked(mode == android.content.res.Configuration.UI_MODE_NIGHT_YES);
         night.setOnCheckedChangeListener((v, checked) -> getSystemService(android.app.UiModeManager.class)
