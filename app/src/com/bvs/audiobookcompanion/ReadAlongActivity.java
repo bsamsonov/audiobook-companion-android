@@ -949,12 +949,19 @@ public class ReadAlongActivity extends Activity {
     private void place(TextView text, int offset, boolean force) {
         Layout l = text.getLayout();
         int line = l.getLineForOffset(Math.min(offset, text.length()));
-        int top = text.getTop() + text.getTotalPaddingTop() + l.getLineTop(line);
+        int inRow = text.getTotalPaddingTop() + l.getLineTop(line);
+        int top = text.getTop() + inRow;
         int h = list.getHeight();
         boolean inZone = top >= 0 && top <= h * 0.4;
         int goal = h / 5;
-        if (force && Math.abs(top - goal) < dp(4)) return;
-        if (force || !inZone) list.smoothScrollBy(top - goal, 300);
+        if (force ? Math.abs(top - goal) < dp(4) : inZone) return;
+        // A smooth scroll moves less than a screen per frame and drops the rest: with a slow frame a longer one ends short
+        if (Math.abs(top - goal) < h - list.getPaddingTop() - list.getPaddingBottom()) {
+            list.smoothScrollBy(top - goal, 300);
+        } else {
+            list.smoothScrollBy(0, 0);   // a scroll still going on would carry the text past the place
+            list.setSelectionFromTop(list.getPositionForView(text), goal - inRow - list.getPaddingTop());
+        }
     }
 
     private final class Hit {
