@@ -1,5 +1,6 @@
 package com.bvs.audiobookcompanion;
 
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -18,6 +19,7 @@ import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 
 /**
  * Keeps the book playing when the screen is off: a foreground service with a media notification and a media session
@@ -33,8 +35,13 @@ public class ReadAlongService extends Service {
     private ReadAlongPlayer player;
     private MediaSession session;
     private boolean foreground;
+    /** Has played (or been asked to) since it started: a service started only for a refused Play goes away at once. */
+    private boolean played;
+    private int lastStart;
+    private boolean idleSet;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable idle = this::retire;
+    // An alarm, not a Handler: the uptime clock of a Handler stands still while the phone sleeps
+    private final AlarmManager.OnAlarmListener idle = this::retire;
     private final ReadAlongPlayer.Listener listener = this::update;
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { player.pause(); }
@@ -64,6 +71,7 @@ public class ReadAlongService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStart = startId;
         String action = intent == null ? null : intent.getAction();
         // startForegroundService() must be answered at once, whatever the player says; before the player asks for the focus
         goForeground();
@@ -83,7 +91,7 @@ public class ReadAlongService extends Service {
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override public void onDestroy() {
-        main.removeCallbacks(idle);
+        cancelIdle();
         player.removeListener(listener);
         unregisterReceiver(noisy);
         session.release();
@@ -97,16 +105,25 @@ public class ReadAlongService extends Service {
         startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
     }
 
+    /** Leaves the foreground and stops, unless a start came after the last one seen (it brings the service back to the foreground). */
     private void retire() {
+        idleSet = false;
         stopForeground(STOP_FOREGROUND_REMOVE);
         foreground = false;
-        stopSelf();
+        getSystemService(NotificationManager.class).cancel(ID);
+        stopSelf(lastStart);
+    }
+
+    private void cancelIdle() {
+        if (!idleSet) return;
+        idleSet = false;
+        getSystemService(AlarmManager.class).cancel(idle);
     }
 
     private void update() {
         if (!player.loaded()) {
             // No book: nothing to show, nothing to keep alive
-            main.removeCallbacks(idle);
+            cancelIdle();
             stopForeground(STOP_FOREGROUND_REMOVE);
             foreground = false;
             getSystemService(NotificationManager.class).cancel(ID);
@@ -124,13 +141,21 @@ public class ReadAlongService extends Service {
                         | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO)
                 .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, player.ms(), playing ? player.speed() : 0f)
                 .build());
-        main.removeCallbacks(idle);
+        cancelIdle();
         if (playing || player.wanted()) {
+            played = true;
             goForeground();
+        } else if (!played) {
+            // Started for a Play that did not get the audio focus: nothing to keep
+            retire();
+            return;
         } else {
             // Paused: still in the foreground. Out of it the system stops an idle app's service within a minute or so, and from
             // Android 12 on it could not be let back in from the background: no Play from the notification or a headset.
-            main.postDelayed(idle, IDLE_MS);
+            // Inexact and without a wakeup: a sleeping phone shows nothing, the notification goes when it wakes after the time
+            idleSet = true;
+            getSystemService(AlarmManager.class).set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + IDLE_MS,
+                    "readalong-idle", idle, main);
         }
         getSystemService(NotificationManager.class).notify(ID, notification());
     }
