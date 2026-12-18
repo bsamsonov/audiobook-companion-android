@@ -52,27 +52,4 @@
     <string name="settings_transfer">Перенести слова в Anki</string>
     <string name="settings_transfer_about">Слова, сохранённые в файл, уйдут в колоду; те, что уже есть в Anki, пропускаются.</string>
     <string name="settings_anki_no_access">AnkiDroid попросит доступ.</string>
-    <string name="read_along">Read Along</string>
-    <string name="choose_book">Выбрать папку с книгой</string>
-    <string name="choose_book_hint">Выберите папку со звуковыми файлами и одним EPUB или FB2 той же книги. Карта синхронизации от tools/align_book.py (*.sync.tsv) лежит там же или в папке приложения sync/ на телефоне.</string>
-    <string name="book_loading">Книга загружается…</string>
-    <string name="book_failed">Не удалось открыть книгу: %s</string>
-    <string name="no_audio">В папке нет звуковых файлов</string>
-    <string name="no_text">В папке нет EPUB или FB2: играет только звук</string>
-    <string name="no_sync">Нет карты синхронизации: текст и звук идут сами по себе</string>
-    <string name="sync_mismatch">Карта синхронизации от других файлов: не используется</string>
-    <string name="sentence_back">Предыдущее предложение</string>
-    <string name="sentence_forward">Следующее предложение</string>
-    <string name="skip_back_15">Назад на 15 секунд</string>
-    <string name="skip_forward_15">Вперёд на 15 секунд</string>
-    <string name="back_to_current">К текущему</string>
-    <string name="play_from_here">Играть отсюда</string>
-    <string name="speed">Скорость</string>
-    <string name="speed_value">Скорость %s×</string>
-    <string name="font_size">Размер шрифта</string>
-    <string name="font_size_value">Размер шрифта: %d</string>
-    <string name="change_book">Выбрать другую книгу</string>
-    <string name="contents">Оглавление</string>
-    <string name="toc_expand">Раскрыть %1$s</string>
-    <string name="toc_collapse">Свернуть %1$s</string>
 </resources>

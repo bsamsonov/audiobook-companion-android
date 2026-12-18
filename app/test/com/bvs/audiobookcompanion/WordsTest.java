@@ -17,17 +17,6 @@ public final class WordsTest {
         check("null", word(s, s.length()));
         check("null", word("", 0));
 
-        check("gave", heard(s, 3));                      // the start of a word
-        check("gave", heard(s, 5));                      // inside it: the whole word
-        check("Mr", heard(s, s.indexOf("“") ));          // a quote before the word: the next word
-        check("well", heard(s, s.indexOf("well-fed")));  // the map splits at a hyphen
-        check("fed", heard(s, s.indexOf("fed")));
-        check("fed", heard(s, s.indexOf("-fed")));       // on the hyphen itself: the word after it
-        check("didn’t", heard(s, s.indexOf("didn") + 2));
-        check("null", heard(s, s.length()));
-        check("null", heard(s, -1));
-        check("null", heard("...", 0));
-
         check("He gave up.", sentence(s, 3));
         check("“Mr. Harlow didn’t look well-fed,” she said - again.", sentence(s, s.indexOf("look")));
         check("no marks at all", sentence("no marks at all", 4));
@@ -98,11 +87,6 @@ public final class WordsTest {
     private static String sentenceOf(Words w) {
         int[] r = w.sentence();
         return w.text.substring(r[0], r[1]);
-    }
-
-    private static String heard(String text, int offset) {
-        Words w = Words.heard(text, offset);
-        return w == null ? "null" : w.word();
     }
 
     private static String word(String s, int at) {

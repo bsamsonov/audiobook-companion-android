@@ -1,7 +1,7 @@
 # Offline English–Russian dictionary
 
 Audiobook Companion looks up tapped words and selected phrases in a dictionary shipped with the APK.
-A tap on a word in the feed of recognized text, or in the text of the book in Read Along, opens the same translation card in the
+A tap on a word in the feed of recognized text opens the translation card in the
 lower half of the screen. The card shows Russian translations, English glosses and part-of-speech labels when available.
 Selected senses can be saved to AnkiDroid with the matched headword and the sentence from the book.
 
@@ -53,8 +53,8 @@ then groups their senses by display headword. [WordDict.java](../app/src/com/bvs
 
 A tap on a word in the text checks nearby three- and two-word expressions (up to two words before and two after the tapped one)
 before looking up the word itself. A selection supplies the whole phrase. Both paths also try base forms of the first word,
-so `gave up` can match `give up`. In Read Along the word comes from the text of the book, in the feed from the recognized
-text, and the sentence saved with the card is the one around it. [Words.java](../app/src/com/bvs/audiobookcompanion/Words.java)
+so `gave up` can match `give up`. The word comes from the recognized text, and the sentence saved with the card is the one
+around it. [Words.java](../app/src/com/bvs/audiobookcompanion/Words.java)
 
 The card keeps the first result for each display headword, preselects the first sense, and lets
 the reader choose multiple senses of one headword before saving. The tapped word stays marked in the text above the card.
@@ -105,8 +105,7 @@ The tests cover explicit base forms and sample dictionary rows for forms such as
 [LemmatizerTest.java](../app/test/com/bvs/audiobookcompanion/LemmatizerTest.java), [WordDictTest.java](../app/test/com/bvs/audiobookcompanion/WordDictTest.java), [WordsTest.java](../app/test/com/bvs/audiobookcompanion/WordsTest.java)
 
 - The dictionary is English → Russian only. For a book in another language a tap on a word does nothing, and the text is shown without translation.
-  In the feed the language is the one chosen in the settings (the recognition model). In Read Along it is the language the book file declares;
-  a plain text file declares none, so it counts as English unless it contains Cyrillic letters.
+  In the feed the language is the one chosen in the settings (the recognition model).
 - Coverage depends on the bundled entries and the forms the rules can generate. A fallback may return
   a related sense with a different part of speech, and the card leaves sense selection to the reader.
 - Phrase lookup depends on stored expressions. For free-form translation, a separate button can pass

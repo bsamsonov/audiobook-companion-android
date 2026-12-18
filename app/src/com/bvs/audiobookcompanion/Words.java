@@ -26,25 +26,6 @@ final class Words {
         return new Words(text, a, b);
     }
 
-    /**
-     * The word a sync map means by {@code offset}: its tokens are split at a hyphen ("well-fed" is "well" at 0 and "fed" at 5,
-     * as in tools/align_book.py), unlike {@link #at}. An offset inside a token gives the token; one outside any word, the next word.
-     */
-    static Words heard(String text, int offset) {
-        if (offset < 0 || offset >= text.length()) return null;
-        int a = offset;
-        if (!inWord(text, a)) {
-            Words w = next(text, a);
-            if (w == null) return null;
-            a = w.start;
-        }
-        if (text.charAt(a) == '-') a++;   // inside a word, so a letter follows
-        while (a > 0 && inWord(text, a - 1) && text.charAt(a - 1) != '-') a--;
-        int b = a;
-        while (inWord(text, b) && text.charAt(b) != '-') b++;
-        return b > a ? new Words(text, a, b) : null;
-    }
-
     /** A run of words the reader has selected; {@code start} and {@code end} are edges of words. */
     static Words range(String text, int start, int end) { return new Words(text, start, end); }
 

@@ -57,22 +57,6 @@ The logic that does not need Android is plain Java and is tested without a devic
 Why it is built this way, what was measured and what the recognizer turned out to do: [docs/design.md](docs/design.md).
 The dictionary, its format and the rules for finding the base form of a word: [docs/dictionary.md](docs/dictionary.md).
 
-## Read Along
-
-A second launcher icon, "Read Along", plays the audiobook itself and shows its text: the sentence that is heard is highlighted and kept
-in the upper part of the screen; a tap on a word pauses the book and opens the translation card, closing the card goes on.
-Scroll the text yourself and the highlight stops pulling it: "Back to current" returns, "Play from here" plays from the first sentence on the screen.
-
-1. Put the audio files (they play in the order of their names), one EPUB or FB2 of the same book and, if you have it, the sync map in one folder.
-2. Make the map on a PC (whisper.cpp recognizes the audio, the text of the book is matched with it; needs `app/build.sh test` first):
-
-       export WHISPER_CLI=~/tools/whisper.cpp/build/bin/whisper-cli WHISPER_MODEL=ggml-small.bin
-       tools/align_book.py book.epub ch01.mp3 ch02.mp3 -o book.sync.tsv
-
-3. Keep `book.sync.tsv` in the book folder, or, if that folder is not yours to write in, push it to the app's own folder
-   `adb push book.sync.tsv /sdcard/Android/data/com.bvs.audiobookcompanion/files/sync/<folder name>.sync.tsv`.
-4. In the app choose the folder. Without a map the text and the audio simply go on separately, and the previous/next buttons jump 15 seconds back and forward. Speed and another book are in the gear. So is the table of contents: each chapter shows when it starts, and a tap goes there, playing or paused as before; a chapter the audio does not have only scrolls the text.
-
 ## Recognition quality
 
 Compared word by word with Whisper large-v3-turbo on the same sound (`tools/compare.py`). Whisper makes mistakes too, so this
@@ -89,7 +73,7 @@ Mistakes fall mostly on names and rare words, and those are often the ones you w
 
 ## Status and limits
 
-Version 0.12, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
+Version 0.13, an early version tried by its author on one phone: Samsung Galaxy S23, Android 16.
 
 - Capture goes on with the **screen locked**: checked on this phone, over three minutes of reading with the screen off, no gaps in the text. Battery use is not measured.
 - After a pause the player rewinds a little. The repeated words are removed from the text, but now and then a sentence or two appears twice.
@@ -115,12 +99,11 @@ Version 0.12, an early version tried by its author on one phone: Samsung Galaxy 
 - **What it asks for:** the microphone permission (Android requires it for the recognizer), the consent to capture sound of other apps
   (asked on every start), notifications (for the foreground service), and access to AnkiDroid's database when you first save a
   word. It can also be given notification access, only to read the title, album and artist of what is playing, which name the book in the run log and on saved cards; it reads nothing else.
-  Read Along reads the one folder you choose.
 - **Installing an APK by hand:** Android asks to allow installs from the app that opens the file, and Play Protect may warn about an
   unknown developer. On recent Samsung phones (One UI 6.1.1 and newer) Auto Blocker is on by default and blocks such installs
   until it is turned off in Settings → Security and privacy.
 - **The APK is a debug build,** signed with a key generated on the machine that built it. An APK built elsewhere has a different
-  key, and one cannot update the other in place: uninstall first, which also clears the app's settings and saved positions.
+  key, and one cannot update the other in place: uninstall first, which also clears the app's settings.
 
 ## Build
 
