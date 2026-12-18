@@ -27,14 +27,14 @@ public class ReadAlongService extends Service {
     private static final String CHANNEL = "readalong";
     private static final int ID = 2;
     private static final String ACTION_TOGGLE = "toggle", ACTION_BACK = "back", ACTION_FORWARD = "forward";
-    /** Paused for so long: the service goes away, the notification with it. */
+    /** Paused for so long: the service goes away, the notification and the media session with it. */
     private static final long IDLE_MS = 10 * 60_000;
 
     private ReadAlongPlayer player;
     private MediaSession session;
     private boolean foreground;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable idle = this::stopSelf;
+    private final Runnable idle = this::retire;
     private final ReadAlongPlayer.Listener listener = this::update;
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { player.pause(); }
@@ -97,6 +97,12 @@ public class ReadAlongService extends Service {
         startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
     }
 
+    private void retire() {
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        foreground = false;
+        stopSelf();
+    }
+
     private void update() {
         if (!player.loaded()) {
             // No book: nothing to show, nothing to keep alive
@@ -121,12 +127,9 @@ public class ReadAlongService extends Service {
         main.removeCallbacks(idle);
         if (playing || player.wanted()) {
             goForeground();
-        } else if (foreground) {
-            // Paused: the notification stays and can be swiped away, but nothing holds the process any more
-            stopForeground(STOP_FOREGROUND_DETACH);
-            foreground = false;
-            main.postDelayed(idle, IDLE_MS);
         } else {
+            // Paused: still in the foreground. Out of it the system stops an idle app's service within a minute or so, and from
+            // Android 12 on it could not be let back in from the background: no Play from the notification or a headset.
             main.postDelayed(idle, IDLE_MS);
         }
         getSystemService(NotificationManager.class).notify(ID, notification());
