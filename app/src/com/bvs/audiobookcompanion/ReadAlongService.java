@@ -38,10 +38,12 @@ public class ReadAlongService extends Service {
     /** Has played (or been asked to) since it started: a service started only for a refused Play goes away at once. */
     private boolean played;
     private int lastStart;
-    private boolean idleSet;
     private final Handler main = new Handler(Looper.getMainLooper());
-    // An alarm, not a Handler: the uptime clock of a Handler stands still while the phone sleeps
-    private final AlarmManager.OnAlarmListener idle = this::retire;
+    /**
+     * The idle alarm now set, null if none. An alarm, not a Handler: the uptime clock of a Handler stands still while the phone
+     * sleeps. A new listener for each alarm: cancel() cannot take back a call already on its way, and a stale one must do nothing.
+     */
+    private AlarmManager.OnAlarmListener idle;
     private final ReadAlongPlayer.Listener listener = this::update;
     private final BroadcastReceiver noisy = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { player.pause(); }
@@ -107,7 +109,7 @@ public class ReadAlongService extends Service {
 
     /** Leaves the foreground and stops, unless a start came after the last one seen (it brings the service back to the foreground). */
     private void retire() {
-        idleSet = false;
+        cancelIdle();
         stopForeground(STOP_FOREGROUND_REMOVE);
         foreground = false;
         getSystemService(NotificationManager.class).cancel(ID);
@@ -115,9 +117,24 @@ public class ReadAlongService extends Service {
     }
 
     private void cancelIdle() {
-        if (!idleSet) return;
-        idleSet = false;
-        getSystemService(AlarmManager.class).cancel(idle);
+        if (idle == null) return;
+        AlarmManager.OnAlarmListener a = idle;
+        idle = null;
+        getSystemService(AlarmManager.class).cancel(a);
+    }
+
+    private void armIdle() {
+        AlarmManager.OnAlarmListener alarm = new AlarmManager.OnAlarmListener() {
+            @Override public void onAlarm() {
+                if (idle != this || player.playing() || player.wanted()) return;
+                idle = null;
+                retire();
+            }
+        };
+        idle = alarm;
+        // Inexact and without a wakeup: a sleeping phone shows nothing, the notification goes when it wakes after the time
+        getSystemService(AlarmManager.class).set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + IDLE_MS,
+                "readalong-idle", alarm, main);
     }
 
     private void update() {
@@ -145,17 +162,15 @@ public class ReadAlongService extends Service {
         if (playing || player.wanted()) {
             played = true;
             goForeground();
-        } else if (!played) {
+        } else if (!played && player.refused()) {
             // Started for a Play that did not get the audio focus: nothing to keep
             retire();
             return;
         } else {
             // Paused: still in the foreground. Out of it the system stops an idle app's service within a minute or so, and from
             // Android 12 on it could not be let back in from the background: no Play from the notification or a headset.
-            // Inexact and without a wakeup: a sleeping phone shows nothing, the notification goes when it wakes after the time
-            idleSet = true;
-            getSystemService(AlarmManager.class).set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + IDLE_MS,
-                    "readalong-idle", idle, main);
+            played = true;
+            armIdle();
         }
         getSystemService(NotificationManager.class).notify(ID, notification());
     }

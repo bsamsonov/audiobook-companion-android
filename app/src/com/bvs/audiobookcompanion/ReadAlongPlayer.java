@@ -96,6 +96,8 @@ final class ReadAlongPlayer {
     private long settledMs;
     /** What the owner wants; the player may be unable to do it yet (preparing) or for a while (a call). */
     private boolean wantPlay;
+    /** The last Play did not get the audio focus. */
+    private boolean refused;
     /** Paused by another app for a moment: goes on by itself when it ends. */
     private boolean lostTransient;
     private boolean ducked;
@@ -171,6 +173,7 @@ final class ReadAlongPlayer {
 
     boolean playing() { return wantPlay && !lostTransient; }
     boolean wanted() { return wantPlay; }
+    boolean refused() { return refused; }
     int file() { return file; }
 
     long ms() {
@@ -210,7 +213,8 @@ final class ReadAlongPlayer {
         if (!loaded()) return;
         // The service first: from Android 15 on a background app is not given the focus without one
         app.startForegroundService(new Intent(app, ReadAlongService.class));
-        if (!requestFocus()) {
+        refused = !requestFocus();
+        if (refused) {
             changed();   // the service lets go of the foreground
             return;
         }
